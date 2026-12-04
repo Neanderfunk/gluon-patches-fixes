@@ -35,6 +35,7 @@ POST_UPDATE=(
   lowflash/upgrade-helpers-tiny.sh              # ar71xx/tiny ohne Upgrade-Helfer fremder Boardfamilien, ~6 KiB
   security/userspace-backports.sh               # uhttpd, dnsmasq EDNS, uclient, odhcp6c, busybox, ubus, autoupdater, sse-multiplex
   security/dropbear-2020.81.sh                  # dropbear 2020.81 aus 21.02: ed25519, ohne ECDSA, Failsafe -f fuer setup-mode
+  security/kernel-ipv6-conntrack-nhoff.sh       # Kernel 4.14: IPv6-conntrack Next-Header-Offset (CVE-2026-139281, Linux 48d522b65fb0)
   gluon-config-mode/wizard-save-only.sh         # Wizard: Speichern ohne Neustart (XHTML-Fassung)
   gluon-config-mode/wizard-save-lock.sh         # Wizard: nur ein Speichern gleichzeitig (nach save-only)
 )
