@@ -51,6 +51,7 @@ POST_UPDATE=(
   security/uhttpd-header-limit.sh               # uhttpd: Header-Grenze je Request (f6c2fcfa, fehlt in 24.10)
   security/batman-adv-fixes.sh                  # batman-adv: 4 Upstream-Fixes nach openwrt-24.10 (0102-0105)
   security/kernel-ipv6-conntrack-nhoff.sh      # Kernel: IPv6-conntrack Next-Header-Offset (CVE-2026-139281, Linux 48d522b65fb0)
+  security/mt76-rx-fixes.sh                     # mt76: RX-Fixe 025dd5b2/b44e6b26 (Fragment, hdr_gap), fehlen in 24.10
 )
 
 PHASE="${1:-}"
