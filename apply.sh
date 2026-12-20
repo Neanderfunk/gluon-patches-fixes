@@ -30,6 +30,7 @@ PRE_UPDATE=(
   build/disable-manifest.sh                     # image-customization: disable_manifest() (vor make clean noetig)
   bugfixes/dnsmasq-no-dnssec.sh                 # dnsmasq-full ohne DNSSEC (~460 KB weniger)
   package-fixes/add-gluon-autoupdater-hardening.sh  # Autoupdater: feindliche Manifest-Responses sofort abbrechen (seit 20.12.2026)
+  package-fixes/add-gluon-simple-tc-burst.sh   # simple-tc: Ingress-Burst mit der Rate (Backport 66d6daaf, seit 20.12.2026)
 )
 
 # Reihenfolge wie im Neanderfunk-Bau. Abhaengig sind wizard-save-lock von
@@ -50,7 +51,8 @@ POST_UPDATE=(
   security/uhttpd-header-limit.sh               # uhttpd: Header-Grenze je Request (f6c2fcfa, fehlt in 24.10)
   security/batman-adv-fixes.sh                  # batman-adv: 4 Upstream-Fixes nach openwrt-24.10 (0102-0105)
   security/kernel-ipv6-conntrack-nhoff.sh      # Kernel: IPv6-conntrack Next-Header-Offset (CVE-2026-139281, Linux 48d522b65fb0)
-  security/mt76-rx-fixes.sh                     # mt76: fuenf RX-Fixe 950-954 (Fragment, hdr_gap, Polsterung), fehlen in 24.10
+  security/mt76-rx-fixes.sh                     # mt76: Fixe 950-958 (RX-Pruefungen, mt7915-Station, MT7663-Gruppenrahmen, PN), fehlen in 24.10
+  security/dnsmasq-fixes.sh                     # dnsmasq 2.93: 36 Sicherheitsfixe aus openwrt-25.12 (001-036)
 )
 
 PHASE="${1:-}"

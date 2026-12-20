@@ -1,8 +1,9 @@
 #!/bin/bash
 #
-# mt76: fuenf RX-Fixe (950-952 Felix Fietkau 29.11.2026, 953 Maoyi Xie
-# 30.11.2026, 954 Jiale Yao 25.09.2026), die in openwrt-24.10 (mt76 eb567bc7)
-# fehlen. Keine CVE.
+# mt76: neun Fixe, die in openwrt-24.10 (mt76 eb567bc7) fehlen. Keine CVE.
+#
+# RX-Fixe (950-952 Felix Fietkau 29.11.2026, 953 Maoyi Xie 30.11.2026, 954
+# Jiale Yao 25.09.2026):
 #   950 025dd5b2  connac: erstes Fragment ohne vollstaendigen Ethernet-Kopf
 #                 verwerfen. Der Pfad laeuft fuer Mesh Point (802.11s), weil
 #                 die Hardware dort nicht nach 802.3 uebersetzt.
@@ -18,12 +19,31 @@
 #                 dem Deskriptor gegen die Rahmenlaenge pruefen.
 # Anlass: Pruefung zu CVE-2026-79062 (MediaTek-Herstellertreiber mt_wifi,
 # trifft mt76 nicht). Die Fixe sind aehnliche Haertungen im freien
-# Treiber.
-# Geprueft am 18.12.2026: unveraenderte Cherry-picks auf eb567bc7, hinter
-# OpenWrts Paketpatches 100-900 mit patch -F0. In OpenWrt main seit mt76
-# 8ff5a5a1 (17.12.2026, alle fuenf), in openwrt-25.12 noch nicht.
-# Bricht ab, sobald openwrt-24.10 mt76 anhebt: dann pruefen, ob die Fixe
-# enthalten sind, und das Skript gegebenenfalls streichen.
+# Treiber. In OpenWrt main seit mt76 8ff5a5a1 (17.12.2026, alle fuenf).
+#
+# Nachtrag 20.12.2026 (Upstream-Durchsicht, mt76 pending):
+#   955 0cee182b  mt7915: erstes Fragment nur mit Station dahinter. Sonst
+#                 nimmt der Treiber die globale wcid 0 als Station und fuellt
+#                 den 802.11-Kopf aus fremden Feldern. Ergaenzt 950.
+#   956 124a0822  mt7915: Station erst freigeben, wenn der Poller sie nicht
+#                 mehr benutzt (Use-after-free, mit KASAN nachgestellt).
+#   957 7474835f  mt7615 (MT7663): fuer Gruppenrahmen keinen Host-TX-Status
+#                 anfordern. Sonst bleibt der Gruppenverkehr (ARP, ND, RA)
+#                 stehen, wenn die letzte Station im Stromsparmodus geht.
+#                 Betrifft bei uns u.a. Archer C50 v6, WR902AC v4, Xiaomi 4A
+#                 100M intl v2, Wavlink WS-WN572HP3-4G, Cudy AP1300 Outdoor.
+#   958 db325d8a  mt76x02: ersten verschluesselten Rahmen nicht mit PN 0
+#                 senden (der Empfaenger verwirft ihn als Replay). Wirkt nur
+#                 bei verschluesseltem WLAN, etwa dem privaten WLAN.
+# In OpenWrt main seit mt76 a09ffc45 (957) und 610d5b98 (955, 956, 958).
+# Nicht uebernommen: 6a2f1454 (A-MSDU-Teile nach Abmelden der Station,
+# Use-after-free), passt nicht ohne Anpassung auf eb567bc7.
+#
+# Geprueft am 20.12.2026: 950-958 unveraendert auf eb567bc7 (Quellarchiv mit
+# OpenWrts PKG_MIRROR_HASH), hinter OpenWrts Paketpatches 100-401, mit
+# patch -F0. Nicht kompiliert.
+# Bricht ab, sobald openwrt-24.10 mt76 anhebt: dann pruefen, welche Fixe
+# enthalten sind, und das Skript anpassen oder streichen.
 #
 # Phase post-update. Wird aus dem Gluon-Verzeichnis heraus aufgerufen.
 
@@ -32,14 +52,14 @@
 SRC="$PATCH_DIR/openwrt"
 MT76_PIN=eb567bc7f9b692bbf1ddfe31dd740861c58ec85b
 
-echo "mt76: RX-Fixe 025dd5b2, b44e6b26, 5b73860d, fb048281, 27a48eed (950-954)"
+echo "mt76: Fixe 950-958 (RX-Pruefungen, mt7915-Station, MT7663-Gruppenrahmen, mt76x02-PN)"
 
 enter_dir openwrt
 
 mk=package/kernel/mt76/Makefile
 [ -f "$mk" ] || patch_abort "$mk gibt es nicht - passt der Pfad noch zum Baum?"
 grep -q "^PKG_SOURCE_VERSION:=$MT76_PIN\$" "$mk" \
-  || patch_abort "mt76 ist nicht mehr auf $MT76_PIN - Fixe 950-954 dort pruefen."
+  || patch_abort "mt76 ist nicht mehr auf $MT76_PIN - Fixe 950-958 dort pruefen."
 
 while read -r rel; do
   dir="$(dirname "$rel")"
