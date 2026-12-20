@@ -82,8 +82,9 @@ index 2d630a9..d90e50b 100644
 +
  	while (true) {
  		if (ctx->ptr - ctx->buf == MAX_LINE_LENGTH) {
- 			fputs("autoupdater: error: encountered manifest line exceeding limit of " STRINGIFY(MAX_LINE_LENGTH) " characters\n", stderr);
+-			fputs("autoupdater: error: encountered manifest line exceeding limit of " STRINGIFY(MAX_LINE_LENGTH) " characters\n", stderr);
 -			break;
++			fprintf(stderr, "autoupdater: error: encountered manifest line exceeding limit of %d characters\n", MAX_LINE_LENGTH);
 +			ctx->rejected = true;
 +			uclient_reject(cl);
 +			return;
