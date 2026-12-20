@@ -18,7 +18,7 @@
 # ihn ein (scripts/patch.sh). Deshalb Phase pre-update. Direkt ins Modul
 # kopiert wuerde die Datei beim naechsten Lauf von "git clean" entfernt.
 #
-# Die Quellpatch-Datei gibt es nur einmal, hier in patches/; der Modulpatch
+# Die Quellpatch-Datei gibt es nur einmal, hier in bugfixes/; der Modulpatch
 # wird bei jedem Lauf daraus erzeugt. Zieht der Feed tunneldigger auf einen
 # anderen Stand, scheitert der Paketbau laut am Patch - dann hier anpassen.
 #
@@ -33,7 +33,7 @@ TARGET="$MODULE_DIR/0100-tunneldigger-reinit-backoff-no-modprobe.patch"
 
 echo "tunneldigger: Reinit mit Pause, kein modprobe fuer mesh-vpn (Modulpatch)"
 
-[ -f "$PATCH_DIR/$SRC_PATCH" ] || patch_abort "$SRC_PATCH fehlt in patches/."
+[ -f "$PATCH_DIR/$SRC_PATCH" ] || patch_abort "$SRC_PATCH fehlt in bugfixes/."
 # Gluon 2025.1 patcht den packages-Feed selbst nicht mehr, das Verzeichnis fehlt
 # dort. scripts/patch.sh nimmt es trotzdem auf, sobald es existiert.
 mkdir -p "$MODULE_DIR" || patch_abort "$MODULE_DIR liess sich nicht anlegen."
@@ -57,7 +57,7 @@ TMP="$(mktemp)"
   sed 's/^/+/' "$PATCH_DIR/$SRC_PATCH"
 } > "$TMP"
 
-# Wie ag71xx: eine vorhandene, aber veraltete Kopie (unversioniert, ueberlebt
+# Wie bei ag71xx in gluon-patches-hardware: eine vorhandene, aber veraltete Kopie (unversioniert, ueberlebt
 # git reset) wird ersetzt.
 if [ -f "$TARGET" ] && cmp -s "$TMP" "$TARGET"; then
   echo "  $TARGET: liegt bereits im Baum."

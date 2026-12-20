@@ -1,18 +1,18 @@
 # Gluon-Patches: Fehlerbehebungen
 
-*Patches for Gluon v2025.1.x / OpenWrt 24.10 that fix system behaviour
-independent of the device: relief for 64 MB devices, boot stalls, tunneldigger
-retries, config-mode wizard, two package patches, and disable_manifest() for
-image-customization.lua. Used by Freifunk im
-Neanderland (Neanderfunk). Each script can be used on its own; `apply.sh`
-applies all of them in order.*
+*Patches für Gluon v2025.1.x / OpenWrt 24.10, die Systemverhalten unabhängig
+vom Gerät korrigieren: Entlastung für 64-MB-Geräte, Boot-Stillstände,
+tunneldigger-Retries, Config-Mode-Wizard, Paketpatches, Sicherheits-Backports
+und disable_manifest() für image-customization.lua. Im Einsatz bei Freifunk im
+Neanderland (Neanderfunk). Jedes Skript lässt sich einzeln nutzen; `apply.sh`
+wendet alle in der richtigen Reihenfolge an.*
 
 Korrekturen am Systemverhalten, unabhängig vom Gerät. Nichts davon hängt an
 den Paketen oder der Site-Konfiguration von Neanderfunk.
 
-Die Zweige folgen Gluon: dieser Zweig `v2025.1.x` passt zu Gluon v2025.1.x
+Die Branches folgen Gluon: dieser Branch `v2025.1.x` passt zu Gluon v2025.1.x
 (OpenWrt 24.10, Kernel 6.6); `v2023.2.x` zu Gluon v2023.2.x (OpenWrt 23.05,
-Kernel 5.15).
+Kernel 5.15), `v2021.1.x` zu Gluon v2021.1.x (OpenWrt 19.07).
 
 ## Anwenden
 
@@ -43,7 +43,7 @@ machen weiter. Scheitert einer, brechen sie mit Fehler ab.
 | Skript | Phase | Zweck | Herkunft, Ende |
 | --- | --- | --- | --- |
 | `package-fixes/add-gluon-airtime-plausible.sh` | pre-update | respondd-module-airtime: busy/rx/tx größer als active weglassen (mt76 meldet untergelaufene Survey-Zähler, Karten zeigen sonst Kanalauslastung weit über 100 %) | |
-| `package-fixes/add-gluon-autoupdater-hardening.sh` | pre-update | **nicht aktiv, in `apply.sh` auskommentiert.** Autoupdater: feindliche Manifest-Antworten sofort abbrechen statt bis zum Timeout (300 s) aussitzen: überlange Zeile, Antwort über 1 MiB, mehr als 64 Signaturen; Müllzeilen im Signaturbereich einmal je Lauf melden statt je Zeile. Gültige Manifeste unverändert | Vorlage neanderfunk-nodeplacer-dev `fdc3b58`/`09ec610`; upstream main und unser Pin (packages `43eb729`) haben die Stellen unverändert, kein Upstream-Fix (Stand 04.10.2026). Gebaut für mipsel_24kc (+384 Byte), am Gerät noch nicht getestet |
+| `package-fixes/add-gluon-autoupdater-hardening.sh` | pre-update | **nicht aktiv, in `apply.sh` auskommentiert.** Autoupdater: feindliche Manifest-Antworten sofort abbrechen statt bis zum Timeout (300 s) aussitzen: überlange Zeile, Antwort über 1 MiB, mehr als 64 Signaturen; Müllzeilen im Signaturbereich einmal je Lauf melden statt je Zeile. Gültige Manifeste unverändert | eigene Vorarbeit; upstream main und unser Pin (packages `5542558`, Gluon ac283dfb) haben die Stellen unverändert, kein Upstream-Fix (Stand 04.10.2026, zwischen `43eb729` und `5542558` nur README-Änderungen). Gebaut für mipsel_24kc (+384 Byte), am Gerät noch nicht getestet |
 | `bugfixes/tunneldigger-reinit-backoff.sh` | pre-update | tunneldigger: Reinit mit Pause, kein modprobe für ein fehlendes mesh-vpn (Client aus dem packages-Feed, unverändert 2021-03-08) | |
 | `bugfixes/perl-no-parallel.sh` | pre-update | perl im packages-Feed seriell bauen: parallel scheitert es sporadisch an einer Race Condition (openwrt/packages#8238), kommt über `ALL_NONSHARED` in jeden Bau | Patch aus Gluon v2023.2.x (Martin Weinelt), für 24.10 neu erzeugt; entfällt, wenn upstream seriell baut |
 | `lowmem/limit-wireless-buffers.sh` | post-update | WLAN-Puffer auch oberhalb 128 MB auf 2 MB deckeln (8f38662f ist in 2025.1 enthalten, übrig bleibt unsere Abweichung) | |
@@ -57,12 +57,12 @@ machen weiter. Scheitert einer, brechen sie mit Fehler ab.
 | `gluon-config-mode/wifi-txpower-save.sh` | post-update | Sendeleistung aus den Erweiterten Einstellungen kommt wirklich in `/etc/config/wireless` (`uci:save('wireless')` vor `gluon-reconfigure`, committet von 998-commit) | Fehler aus Gluon 2025.1: dort wird nur noch gluon committet; upstream main/v2025.1.x noch offen (Stand 03.10.2026); am WDR3600 nachgestellt und mit Patch validiert |
 | `lowmem/state-check-shell.sh` | post-update | gluon-state-check als Shell statt Lua | |
 | `lowmem/tunneldigger-watchdog-shell.sh` | post-update | tunneldigger-watchdog als Shell statt Lua; seit 2025.1 im Paket `ff-mesh-vpn-tunneldigger` der community-packages | |
-| `bugfixes/wired-hop-penalty.sh` | post-update | Kabel-Mesh: `gluon_wired` meldet `hop_penalty` nicht als Option an, die Hop-Penalty am Kabel bleibt sonst immer 0 (WLAN und VPN nicht betroffen) | Fehler aus Gluon 0c30629 (PR #3454, Merge 9143b02): der PR meldet die Option nur in `gluon_mesh` an; kein Backport, sondern die fehlende Zeile. Upstream noch offen (main/v2025.1.x/next, Stand 02.10.2026); entfällt, wenn Gluon die Option anmeldet |
+| `bugfixes/wired-hop-penalty.sh` | post-update | Kabel-Mesh: `gluon_wired` meldet `hop_penalty` nicht als Option an, die Hop-Penalty am Kabel bleibt sonst immer 0 (WLAN und VPN nicht betroffen) | Fehler aus Gluon 0c30629 (PR #3454, Merge 9143b02): der PR meldet die Option nur in `gluon_mesh` an; kein Backport, sondern die fehlende Zeile. Upstream in v2025.1.x seit d62b48df (11.12.2026), nach unserem Pin ac283dfb; beim Gluon-Bump raus, das Skript bricht dann ab |
 | `security/uhttpd-header-limit.sh` | post-update | uhttpd: höchstens 100 Header / 16 KiB je Request, sonst 431. Ohne Grenze Speicher-DoS über Port 80 aus Client-Netz und Mesh, ohne Anmeldung (GHSA-vhx4-3p5q-m59q) | openwrt/uhttpd `f6c2fcfa` unverändert als Paketpatch 0018; in openwrt-25.12 und main enthalten, in 24.10 nicht (Stand 04.10.2026). Entfällt, wenn 24.10 nachzieht |
 | `security/batman-adv-fixes.sh` | post-update | batman-adv 2024.3: vier Upstream-Fixes, die in openwrt-24.10 fehlen (TT-Race 742a0e35, BLA lasttime d0ded7c5, BLA Double Free 9c7a6f34, kein WARN_ON bei orig_ifinfo-Allokationsfehler 745e4677). Keine CVE | dieselben Dateien wie v2021.1.x; fuzz 0 auf routing 00619bc7, Kompilierprobe Linux 6.6.144 x86_64 |
 | `security/kernel-ipv6-conntrack-nhoff.sh` | post-update | Kernel 6.6: `nf_defrag_ipv6` merkt sich den Next-Header-Offset in einem `u8`; lange Ketten von Erweiterungs-Headern lassen conntrack ein anderes Tupel verbuchen als zugestellt wird, `ct state established` umgehbar (CVE-2026-139281). Linux 48d522b65fb0 als `backport-6.6/690-v7.4-...` | Patch unverändert, nur Zeilennummer; `patch -F0` auf 6.6.159 (OpenWrt 24.10 34fa4b1a), keine OpenWrt-Patches an der Datei. Fix ab 6.6.163, das Skript bricht ab, sobald OpenWrt so weit ist |
 | `security/mt76-rx-fixes.sh` | post-update | mt76: fünf RX-Fixe, drei von Felix Fietkau (29.11.2026, Cc stable). 025dd5b2 verwirft ein erstes Fragment ohne vollständigen Ethernet-Kopf (Pfad für 802.11s-Mesh), b44e6b26 verwirft auf mt7915/MT7981/MT7986 Rahmen mit hdr_gap hinter den linearen Daten, 5b73860d macht beides im mt7615-Treiber (MT7613/MT7663, MT7629). Dazu fb048281 (Maoyi Xie, 30.11.) mit dem hdr_gap-Fix für mt7603 (MT7628/MT7688) und 27a48eed (Jiale Yao, 25.09.), der in mt76x02 (MT7612/MT7610) die Polsterlängen aus dem Deskriptor gegen die Rahmenlänge prüft. Ohne Fix BUG() oder Schreiben vor `skb->head`. Keine CVE; Anlass war die Prüfung zu CVE-2026-79062, die nur den MediaTek-Herstellertreiber trifft | unveränderte Cherry-picks als Paketpatches 950-954, `patch -F0` hinter OpenWrts 100-900 auf mt76 eb567bc7 (openwrt-24.10). In main seit 17.12.2026, in 25.12 nicht. Das Skript bricht ab, sobald 24.10 mt76 anhebt |
-| `build/disable-manifest.sh` | pre-update | `disable_manifest()` in image-customization.lua: Images bauen, aber nicht ins Autoupdater-Manifest (EdgeRouter X bis zur Migration: sonst laedt ein ERX auf 2023.2 stuendlich ein Image mit fremdem Compat-Level) | |
+| `build/disable-manifest.sh` | pre-update | `disable_manifest()` in image-customization.lua: Images bauen, aber nicht ins Autoupdater-Manifest. Für Geräte, deren Compat-Level mit OpenWrt 24.10 einen Major-Sprung macht (bei uns Xiaomi Redmi AX6S, Linksys E8450 UBI); sysupgrade lehnte das Image sonst stündlich ab | erster Anlass waren die EdgeRouter X, inzwischen migriert |
 | `bugfixes/dnsmasq-no-dnssec.sh` | pre-update | dnsmasq-full ohne DNSSEC: spart `libnettle8` und `libgmp10`, rund 460 KB squashfs und damit ebenso viel Overlay auf 8-MB-NOR-Geräten | Gluon schaltet die übrigen dnsmasq-full-Optionen schon ab, DNSSEC nicht |
 
 ## Abhängigkeiten

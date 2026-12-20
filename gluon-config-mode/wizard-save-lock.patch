@@ -7,8 +7,8 @@ Standarddateien und holt die alten Abschnitte zurueck (001-reset-uci,
 002-migrate-system, 998-commit). Weder der Wizard noch gluon-reconfigure
 sperren. Zwei Absendungen, die sich ueberlappen - Doppeltipp, oder ein
 Browser, der die Anfrage auf schlechtem WLAN wiederholt - zerstoeren sich
-gegenseitig die gesicherte Kopie. Nachgewiesen am 12.09.2026 auf
-dias-xiaomi4Agiga-test-33f1 (Mi Router 4A Gigabit, Samsung S24 Ultra im
+gegenseitig die gesicherte Kopie. Nachgewiesen am 12.09.2026 auf einem
+Testknoten (Mi Router 4A Gigabit, Samsung S24 Ultra im
 Setup-WLAN), mit Protokoll je CGI-Anfrage und je Reconfigure-Lauf:
 
   06:13:18 POST -> Lauf 2734 START

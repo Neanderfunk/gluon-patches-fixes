@@ -28,7 +28,11 @@ proto_gluon_wired_init_config fehlt. Dieser Patch ist also KEIN Backport von
 9143b02, sondern ergaenzt die eine fehlende Zeile; er bleibt noetig, solange
 Gluon sie nicht selbst traegt. Geprueft auf main 5648b219 (01.10.2026),
 v2025.1.x 0ad3ad5 und next 48645994 (30.09.2026): ueberall ohne die Zeile.
-Kommt sie upstream, greift der Patch nicht mehr (fuzz 0) und muss raus.
+Nachtrag 20.12.2026: Gluon v2025.1.x hat die Zeile seit d62b48df (Backport
+von #3875, 11.12.2026), als erste Zeile der Funktion; unser Pin ac283dfb
+ist der Stand direkt davor. Dieser Patch griffe dort mit Versatz 1 trotzdem
+und setzte die Zeile doppelt, deshalb prueft wired-hop-penalty.sh vorher und
+bricht ab. Beim Gluon-Bump muessen Skript und Patch raus.
 
 diff --git a/package/gluon-core/files/lib/netifd/proto/gluon_wired.sh b/package/gluon-core/files/lib/netifd/proto/gluon_wired.sh
 --- a/package/gluon-core/files/lib/netifd/proto/gluon_wired.sh

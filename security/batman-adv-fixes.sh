@@ -7,7 +7,7 @@
 #   0103 d0ded7c5  bla: backbone lasttime nur bei geaendertem Backbone
 #   0104 9c7a6f34  bla: kein Double Free nach gescheiterter backbone_hash-Allokation
 #   0105 745e4677  kein WARN_ON bei gescheiterter orig_ifinfo-Allokation
-# Dieselben Dateien wie in v2021.1.x (batman-adv 2024.3 der Sackgasse).
+# Dieselben Dateien wie im Branch v2021.1.x (dort ebenfalls batman-adv 2024.3).
 # Geprueft am 04.10.2026: Tarball 2024.3 + routing 00619bc7 0001-0101 + diese
 # vier + Gluons 2002-noflood, alles fuzz 0; Kompilierprobe gegen Linux 6.6.144
 # x86_64 (installer/gluon, gcc 13.3.0), ohne Warnung, modpost ok.

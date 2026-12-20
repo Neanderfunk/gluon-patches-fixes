@@ -5,7 +5,7 @@
 #         aussitzen (ueberlange Zeile, endlose Antwort, zu viele Signaturen,
 #         Muellzeilen einmal statt je Zeile melden); Begruendung im Patchkopf
 #
-# STANDARDMAESSIG NICHT AKTIV: steht in apply.sh auskommentiert (adorfer
+# STANDARDMAESSIG NICHT AKTIV: steht in apply.sh auskommentiert (Entscheidung
 # 04.10.2026: vorbereiten und bauen, aber nicht in die Builds). Der
 # Autoupdater ist die Lifeline der Flotte; scharf erst nach Test am Geraet
 # und ausdruecklicher Freigabe.

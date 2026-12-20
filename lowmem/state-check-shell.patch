@@ -28,8 +28,6 @@ geleert:
   Shell  kalt 0,5-1,0 s   warm 0,07-0,19 s
 Der Rest sind die Checks selbst (batctl, ip).
 
-2025.1: beim Portieren pruefen, ob sich gluon-state-check dort geaendert hat.
-
 diff --git a/package/gluon-state-check/files/usr/sbin/gluon-state-check b/package/gluon-state-check/files/usr/sbin/gluon-state-check
 new file mode 100755
 index 0000000..93f31ad

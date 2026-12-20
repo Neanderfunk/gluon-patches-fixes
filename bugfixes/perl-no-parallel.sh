@@ -20,7 +20,7 @@ TARGET="$MODULE_DIR/$SRC_PATCH"
 
 echo "perl: nicht parallel bauen (Modulpatch)"
 
-[ -f "$PATCH_DIR/$SRC_PATCH" ] || patch_abort "$SRC_PATCH fehlt in patches/."
+[ -f "$PATCH_DIR/$SRC_PATCH" ] || patch_abort "$SRC_PATCH fehlt in bugfixes/."
 # Gluon 2025.1 legt das Verzeichnis selbst nicht mehr an.
 mkdir -p "$MODULE_DIR" || patch_abort "$MODULE_DIR liess sich nicht anlegen."
 

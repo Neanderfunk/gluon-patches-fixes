@@ -4,7 +4,12 @@ Neue Funktion fuer image-customization.lua. Das Geraet bekommt wie bisher
 seine Sysupgrade- (und Factory-)Images im Ausgabeverzeichnis, erscheint aber
 nicht im Autoupdater-Manifest.
 
-Anlass: Die EdgeRouter X/X-SFP wechseln mit 2025.1 von swconfig auf DSA, das
+Heute im Einsatz fuer Geraete, deren Compat-Level mit OpenWrt 24.10 einen
+Major-Sprung macht (Xiaomi Redmi AX6S, Linksys E8450 UBI). Erster Anlass
+waren die EdgeRouter X, die inzwischen ueber einen eigenen Imagenamen
+migriert sind:
+
+Die EdgeRouter X/X-SFP wechseln mit 2025.1 von swconfig auf DSA, das
 Image hat einen neuen Compat-Level. Stuende es im Manifest, wuerde jeder ERX
 auf 2023.2 stuendlich das Image laden, das sysupgrade wegen des Compat-Levels
 ablehnen und es in der naechsten Stunde erneut versuchen. Ohne Eintrag findet
