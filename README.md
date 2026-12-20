@@ -1,18 +1,18 @@
 # Gluon-Patches: Fehlerbehebungen
 
-*Patches for Gluon v2025.1.x / OpenWrt 24.10 that fix system behaviour
-independent of the device: relief for 64 MB devices, boot stalls, tunneldigger
-retries, config-mode wizard, two package patches, and disable_manifest() for
-image-customization.lua. Used by Freifunk im
-Neanderland (Neanderfunk). Each script can be used on its own; `apply.sh`
-applies all of them in order.*
+*Patches für Gluon v2021.1.x / OpenWrt 19.07 (Sackgasse für 4/32-Geräte), die
+Systemverhalten unabhängig vom Gerät korrigieren: tunneldigger-Retries, Flash
+sparen auf ar71xx-tiny, Sicherheits-Backports (batman-adv, Userspace,
+dropbear, Kernel), Config-Mode-Wizard, WLAN-Puffer. Im Einsatz bei Freifunk im
+Neanderland (Neanderfunk). Jedes Skript lässt sich einzeln nutzen; `apply.sh`
+wendet alle in der richtigen Reihenfolge an.*
 
 Korrekturen am Systemverhalten, unabhängig vom Gerät. Nichts davon hängt an
 den Paketen oder der Site-Konfiguration von Neanderfunk.
 
 Die Zweige folgen Gluon: **dieser Zweig `v2021.1.x` passt zu Gluon v2021.1.x
 (OpenWrt 19.07, Kernel 4.14)** und dient der Sackgasse für 4/32-Geräte
-(FirmwareConfigs `v2021.x`, Plan dort in `docs/ueberarbeitung-2026.md`);
+(FirmwareConfigs `v2021.x`);
 `v2025.1.x` und `v2023.2.x` passen zu den jeweiligen Gluon-Zweigen.
 
 ## Anwenden
@@ -27,15 +27,12 @@ make update
 ```
 
 `pre-update` legt Dateien unter `patches/packages` im Gluon-Baum ab, die
-`make update` per `git am` auf die Paket-Module einspielt, und ändert Gluons
-eigene Skripte, die schon vor den post-update-Patches gebraucht werden
-(`build/disable-manifest.sh`: ein `make clean` wertet `image-customization.lua`
-bereits aus). Alles andere läuft danach, weil `make update` die Module neu
-aufsetzt.
+`make update` per `git am` auf die Paket-Module einspielt. Alles andere läuft
+danach, weil `make update` die Module neu aufsetzt.
 
 Einzeln: das Skript samt seiner Patchdateien und `lib-patch.sh` kopieren,
 Struktur `<gruppe>/…` und `lib-patch.sh` eine Ebene darüber beibehalten, und
-aus dem Gluon-Verzeichnis aufrufen, etwa `cd gluon && <repo>/lowmem/sysctl-no-watermark-boost-64mb.sh`.
+aus dem Gluon-Verzeichnis aufrufen, etwa `cd gluon && <repo>/lowflash/zram-lzo-only.sh`.
 Die Skripte sind idempotent: Ist ein Patch schon drin, melden sie das und
 machen weiter. Scheitert einer, brechen sie mit Fehler ab.
 
@@ -55,5 +52,3 @@ machen weiter. Scheitert einer, brechen sie mit Fehler ab.
 | `gluon-config-mode/wizard-save-lock.sh` | post-update | Wizard: nur ein "Speichern & Neustarten" gleichzeitig. Doppeltipp startete zwei gluon-reconfigure, Hostname "OpenWrt"/Zeitzone UTC | unverändert aus v2025.1.x; Abgleich 04.10.2026 |
 | `lowmem/limit-wireless-buffers.sh` | post-update | fq_memory_limit gestaffelt wie Gluon 2025.1 (8f38662f) plus unser 2-MB-Deckel; für ≤32 MB 256 KiB wie 2021.1 (128 KiB brachte in der A/B-Messung 04./05.10. weniger Durchsatz bei gleichem RAM-Minimum). Auch per `iw … set txq memory_limit` | Entscheidung adorfer 04.10.2026 (WLAN-Puffer kleiner) |
 
-Weitere Backports für die Sackgasse (dnsmasq CVE-2026-2291, Autoupdater-
-und uclient-Fixes) folgen hier.

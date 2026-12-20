@@ -3,7 +3,7 @@
 # Gemeinsame Hilfsfunktionen fuer die Patch-Skripte in <gruppe>/.
 #
 # Kopie: Jedes Patch-Repo traegt seine eigene, damit es allein nutzbar bleibt.
-# Stand: Neanderfunk/FirmwareConfigs@cf2901fed7f0 (patches/lib-patch.sh).
+# Stand: Neanderfunk/FirmwareConfigs@cf2901fed7f0 (patches/lib-patch.sh auf v2025.1.x).
 # Wer sie aendert, gleicht die Kopien in den anderen Patch-Repos an.
 #
 # Eingebunden wird sie ueber den eigenen Skriptpfad, damit sie unabhaengig vom
