@@ -3,12 +3,19 @@
 # Legt den Paketpatch ab, den Gluon auf das Modul packages/gluon anwendet:
 #   0101  autoupdater: feindliche Manifest-Antworten sofort abbrechen statt
 #         aussitzen (ueberlange Zeile, endlose Antwort, zu viele Signaturen,
-#         Muellzeilen einmal statt je Zeile melden); Begruendung im Patchkopf
+#         Muellzeilen einmal statt je Zeile melden, Response ohne "---" als
+#         "kein Manifest" melden); Begruendung im Patchkopf
 #
-# STANDARDMAESSIG NICHT AKTIV: steht in apply.sh auskommentiert (Entscheidung
-# 04.10.2026: vorbereiten und bauen, aber nicht in die Builds). Der
-# Autoupdater ist die Lifeline der Flotte; scharf erst nach Test am Geraet
-# und ausdruecklicher Freigabe.
+# Aktiv seit 20.12.2026 (adorfer): vorbereitet am 04.10.2026, damals bewusst
+# nicht in den Builds, weil der Autoupdater die Lifeline der Flotte ist.
+# Freigegeben, nachdem neanderfunk-nodeplacer dieselben (strengeren) Grenzen
+# fuer sein Manifest monatelang im Feld ohne Fehler genutzt hat. Zuerst nur in
+# broken-Builds, Test am Testbed vor stable.
+#
+# Wieder abschalten: in apply.sh auskommentieren UND im Gluon-Baum
+# patches/packages/gluon/0101-autoupdater-stop-reading-hostile-manifest-responses.patch
+# loeschen. Die Kopie ist unversioniert, ueberlebt "git reset" und wuerde
+# sonst weiter eingespielt.
 #
 # Laeuft in der Phase pre-update: die Datei landet unter patches/packages/gluon
 # im Gluon-Baum, und "make update" spielt sie ueber scripts/patch.sh per

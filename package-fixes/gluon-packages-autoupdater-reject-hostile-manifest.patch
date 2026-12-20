@@ -21,6 +21,16 @@ sitzt, kann einen Knoten ganz ohne Signatur beschaeftigen.
   (daemon.err, und wo eingerichtet ins Remote-Syslog). Sie werden jetzt
   gezaehlt und einmal je Lauf gemeldet.
 
+- Fehlt die Zeile "---" ganz, ist die Response kein Manifest (etwa eine
+  HTML-Seite, die ein Mirror fuer unbekannte Pfade mit 200 ausliefert). Das
+  meldet der Autoupdater jetzt eigens, statt "only carried 0 valid
+  signatures"; wie bisher geht es mit dem naechsten Mirror weiter.
+
+Dieselben Grenzen (strenger) nutzt neanderfunk-nodeplacer seit Monaten
+stuendlich auf allen 2025.1-Knoten fuer sein Manifest, ohne bekannten
+Fehler; ein echtes Multidomain-Manifest hat 56 KB und Zeilen bis 223
+Zeichen.
+
 Eine abgelehnte Response beendet den Versuch fuer diesen Mirror mit dem
 neuen Fehler "Response rejected by the receiver"; der Autoupdater macht wie
 bei jedem Download-Fehler mit dem naechsten Mirror weiter. Gueltige
@@ -32,15 +42,15 @@ weiterhin http://-Mirrors.
 
 Signed-off-by: Freifunk im Neanderland <projekt@neanderfunk.de>
 ---
- admin/autoupdater/src/autoupdater.c | 30 +++++++++++++++++++++++++++--
- admin/autoupdater/src/manifest.c    | 26 +++++++++++++++----------
- admin/autoupdater/src/manifest.h    |  9 ++++++++-
- admin/autoupdater/src/uclient.c     | 11 +++++++++++
+ admin/autoupdater/src/autoupdater.c | 39 +++++++++++++++++++++++++++--
+ admin/autoupdater/src/manifest.c    | 26 +++++++++++--------
+ admin/autoupdater/src/manifest.h    |  9 ++++++-
+ admin/autoupdater/src/uclient.c     | 11 ++++++++
  admin/autoupdater/src/uclient.h     |  1 +
- 5 files changed, 64 insertions(+), 13 deletions(-)
+ 5 files changed, 73 insertions(+), 13 deletions(-)
 
 diff --git a/admin/autoupdater/src/autoupdater.c b/admin/autoupdater/src/autoupdater.c
-index 2d630a9..0786434 100644
+index 2d630a9..d90e50b 100644
 --- a/admin/autoupdater/src/autoupdater.c
 +++ b/admin/autoupdater/src/autoupdater.c
 @@ -30,6 +30,10 @@
@@ -108,7 +118,7 @@ index 2d630a9..0786434 100644
  			line = newline + 1;
  		}
  
-@@ -291,6 +315,8 @@ static bool autoupdate(const char *mirror, struct settings *s, int lock_fd) {
+@@ -291,12 +315,23 @@ static bool autoupdate(const char *mirror, struct settings *s, int lock_fd) {
  	/* Download manifest */
  	ecdsa_sha256_init(&m->hash_ctx);
  	int err_code = get_url(manifest_url, recv_manifest_cb, &manifest_ctx, -1, s->old_version);
@@ -117,8 +127,23 @@ index 2d630a9..0786434 100644
  	if (err_code != 0) {
  		fprintf(stderr, "autoupdater: warning: error downloading manifest: %s\n", uclient_get_errmsg(err_code));
  		interrupted = uclient_interrupted_signal(err_code);
+ 		goto out;
+ 	}
+ 
++	/* Ohne die Zeile "---" ist die Response kein Manifest, etwa eine
++	 * HTML-Seite, die ein Mirror fuer unbekannte Pfade mit 200 ausliefert.
++	 * Das eigens melden: die Signaturpruefung darunter meldete sonst "only
++	 * carried 0 valid signatures" und fuehrte bei der Fehlersuche in die Irre. */
++	if (!m->sep_found) {
++		fprintf(stderr, "autoupdater: warning: %s is not a manifest (no \"---\" line)\n", manifest_url);
++		goto out;
++	}
++
+ 	/* Check manifest signatures */
+ 	{
+ 		ecc_int256_t hash;
 diff --git a/admin/autoupdater/src/manifest.c b/admin/autoupdater/src/manifest.c
-index 7b721f9..a709f1a 100644
+index 7b721f9..300ff06 100644
 --- a/admin/autoupdater/src/manifest.c
 +++ b/admin/autoupdater/src/manifest.c
 @@ -56,14 +56,18 @@ static bool parse_rfc3339(const char *input, time_t *date) {
@@ -203,7 +228,7 @@ index 7b721f9..a709f1a 100644
 +	return true;
  }
 diff --git a/admin/autoupdater/src/manifest.h b/admin/autoupdater/src/manifest.h
-index 0322265..b9e4039 100644
+index 0322265..fcac106 100644
 --- a/admin/autoupdater/src/manifest.h
 +++ b/admin/autoupdater/src/manifest.h
 @@ -25,11 +25,18 @@ struct manifest {
@@ -227,7 +252,7 @@ index 0322265..b9e4039 100644
 +/* Gibt false zurueck, wenn das Manifest abgelehnt werden muss (zu viele Signaturen). */
 +bool parse_line(char *line, struct manifest *m, const char *branch, const char *image_name);
 diff --git a/admin/autoupdater/src/uclient.c b/admin/autoupdater/src/uclient.c
-index 2ddfae9..a745080 100644
+index 2ddfae9..2194144 100644
 --- a/admin/autoupdater/src/uclient.c
 +++ b/admin/autoupdater/src/uclient.c
 @@ -22,6 +22,7 @@ enum uclient_own_error_code {
