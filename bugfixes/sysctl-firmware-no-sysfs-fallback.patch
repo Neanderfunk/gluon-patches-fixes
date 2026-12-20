@@ -20,10 +20,10 @@ geprueft); sysctl -e uebergeht ihn, falls ein Kernel ihn nicht kennt.
 --- /dev/null
 +++ b/package/base-files/files/etc/sysctl.d/12-firmware-no-sysfs-fallback.conf
 @@ -0,0 +1,7 @@
-+# Neanderfunk: do not wait for userspace when a driver requests firmware
-+# that is not in /lib/firmware. With force_sysfs_fallback=1 the kernel waits
-+# up to /sys/class/firmware/timeout (60 s) for it - tg3 does so in ndo_open
-+# under RTNL, which stalls netifd, ubus and ip for a minute during boot.
-+# procd's firmware handler only looks in /lib/firmware as well, where the
-+# kernel has already looked, so nothing is lost.
++# Neanderfunk: nicht auf den Userspace warten, wenn ein Treiber Firmware
++# anfordert, die nicht in /lib/firmware liegt. Mit force_sysfs_fallback=1
++# wartet der Kernel bis zu /sys/class/firmware/timeout (60 s) darauf. tg3
++# fragt in ndo_open unter RTNL an; das haelt netifd, ubus und ip beim Boot
++# eine Minute lang auf. procds Firmware-Handler sucht ebenfalls nur in
++# /lib/firmware, wo der Kernel schon gesucht hat; verloren geht also nichts.
 +kernel.firmware_config.ignore_sysfs_fallback=1

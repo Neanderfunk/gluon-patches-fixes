@@ -24,12 +24,12 @@ unveraendert. min_free_kbytes bleibt bei der OpenWrt-Vorgabe.
  
  	sysctl -qw vm.min_free_kbytes="$min_free"
  
-+	# Neanderfunk: no watermark boost on devices with 64 MB or less. After
-+	# fragmentation the kernel raises all watermarks temporarily by
-+	# watermark_boost_factor (default 15000). On a 64 MB Archer C25 that
-+	# lifted min from 8192 to 12288 kB, and the OOM killer (panic_on_oom)
-+	# fired with 11.5 MB free. Boosting helps high-order allocations on big
-+	# machines; here it only brings reclaim and OOM forward.
++	# Neanderfunk: kein Watermark-Boost auf Geraeten mit 64 MB oder weniger.
++	# Nach Fragmentierung hebt der Kernel alle Watermarks voruebergehend um
++	# watermark_boost_factor (Standard 15000) an. Am Archer C25 (64 MB) stieg
++	# min dadurch von 8192 auf 12288 kB, und der OOM-Killer (panic_on_oom)
++	# loeste bei 11,5 MB frei aus. Auf grossen Maschinen hilft der Boost
++	# Allokationen hoeherer Ordnung; hier zieht er nur Reclaim und OOM vor.
 +	[ "$mem" -le 65536 ] && sysctl -qw vm.watermark_boost_factor=0
 +
  	[ "$frag_low_thresh" ] && sysctl -qw \

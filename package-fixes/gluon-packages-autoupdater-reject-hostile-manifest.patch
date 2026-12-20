@@ -1,32 +1,34 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Freifunk im Neanderland <projekt@neanderfunk.de>
 Date: Sun, 4 Oct 2026 13:40:00 +0200
-Subject: autoupdater: stop reading hostile manifest responses instead of
- sitting them out
+Subject: autoupdater: Lesen feindlicher Manifest-Responses abbrechen statt sie auszusitzen
 
-The mirrors speak plain HTTP in most sites. Signatures protect the content
-of a manifest, but not the way to it: anyone on the path can keep a node
-busy without any signature.
+Die Mirrors sprechen in den meisten Sites reines HTTP. Signaturen schuetzen
+den Inhalt eines Manifests, aber nicht den Weg dorthin: Wer auf dem Pfad
+sitzt, kann einen Knoten ganz ohne Signatur beschaeftigen.
 
-- A line longer than MAX_LINE_LENGTH made the parser give up without
-  draining the socket. Nobody read it any more, and the run stood until
-  TIMEOUT_MSEC (300 s), printing the error again on every further data
-  event. The transfer is now aborted right away.
-- The signature area had no upper bound: every valid hex line cost an
-  allocation plus a realloc of the array, and an endless response kept the
-  run alive. The whole response is now capped at MAX_MANIFEST_BYTES (1 MiB,
-  real manifests stay far below even with the old line formats for every
-  model), the number of signatures at MAX_SIGNATURES (64).
-- Unparsable lines in the signature area were logged one by one (daemon.err,
-  and to remote syslog where configured). They are now counted and reported
-  once per run.
+- Eine Zeile laenger als MAX_LINE_LENGTH liess den Parser aufgeben, ohne
+  den Socket zu leeren. Niemand las ihn mehr, und der Lauf stand bis
+  TIMEOUT_MSEC (300 s) und gab den Fehler bei jedem weiteren Daten-Event
+  erneut aus. Die Uebertragung wird jetzt sofort abgebrochen.
+- Der Signaturbereich hatte keine Obergrenze: Jede gueltige Hex-Zeile
+  kostete eine Allokation plus ein realloc des Arrays, und eine endlose
+  Response hielt den Lauf am Leben. Die ganze Response ist jetzt auf
+  MAX_MANIFEST_BYTES begrenzt (1 MiB; echte Manifeste bleiben selbst mit
+  den alten Zeilenformaten fuer jedes Modell weit darunter), die Zahl der
+  Signaturen auf MAX_SIGNATURES (64).
+- Nicht auswertbare Zeilen im Signaturbereich wurden einzeln geloggt
+  (daemon.err, und wo eingerichtet ins Remote-Syslog). Sie werden jetzt
+  gezaehlt und einmal je Lauf gemeldet.
 
-A rejected response ends the attempt for this mirror with the new error
-"Response rejected by the receiver"; the autoupdater goes on with the next
-mirror as on any download error. Valid manifests are parsed as before.
+Eine abgelehnte Response beendet den Versuch fuer diesen Mirror mit dem
+neuen Fehler "Response rejected by the receiver"; der Autoupdater macht wie
+bei jedem Download-Fehler mit dem naechsten Mirror weiter. Gueltige
+Manifeste werden wie bisher geparst.
 
-TLS (35f5cef) takes an attacker off the path, not off a compromised mirror,
-and does not touch the parser; sites still carry http:// mirrors.
+TLS (35f5cef) haelt einen Angreifer auf dem Pfad fern, nicht aber einen
+kompromittierten Mirror, und aendert am Parser nichts; Sites fuehren
+weiterhin http://-Mirrors.
 
 Signed-off-by: Freifunk im Neanderland <projekt@neanderfunk.de>
 ---
@@ -45,9 +47,9 @@ index 2d630a9..0786434 100644
  
  
  #define MAX_LINE_LENGTH 512
-+/* Upper bound for a whole manifest response, signature area included. Real
-+ * manifests stay far below (a few hundred KiB even with the old line formats
-+ * for every model); this only stops endless or padded responses. */
++/* Obergrenze fuer eine ganze Manifest-Response samt Signaturbereich. Echte
++ * Manifeste bleiben weit darunter (einige hundert KiB, selbst mit den alten
++ * Zeilenformaten fuer jedes Modell); das stoppt nur endlose oder aufgefuellte Responses. */
 +#define MAX_MANIFEST_BYTES (1024 * 1024)
  #define STRINGIFY(str) #str
  
@@ -135,7 +137,7 @@ index 7b721f9..a709f1a 100644
  			free(sig);
 -			fprintf(stderr, "autoupdater: warning: garbage in signature area: %s\n", line);
 -			return;
-+			/* counted and reported once by the caller, not once per line */
++			/* zaehlt und meldet der Aufrufer einmal, nicht einmal je Zeile */
 +			m->garbage_signatures++;
 +			return true;
  		}
@@ -214,15 +216,15 @@ index 0322265..b9e4039 100644
  };
  
  
-+/* More signatures than this are never needed (a site has only a handful of
-+ * public keys), and each one costs an allocation. */
++/* Mehr Signaturen braucht es nie (eine Site hat nur eine Handvoll
++ * oeffentlicher Schluessel), und jede kostet eine Allokation. */
 +#define MAX_SIGNATURES 64
 +
 +
  void clear_manifest(struct manifest *m);
  
 -void parse_line(char *line, struct manifest *m, const char *branch, const char *image_name);
-+/* Returns false if the manifest has to be rejected (too many signatures). */
++/* Gibt false zurueck, wenn das Manifest abgelehnt werden muss (zu viele Signaturen). */
 +bool parse_line(char *line, struct manifest *m, const char *branch, const char *image_name);
 diff --git a/admin/autoupdater/src/uclient.c b/admin/autoupdater/src/uclient.c
 index 2ddfae9..a745080 100644
@@ -249,9 +251,9 @@ index 2ddfae9..a745080 100644
  }
  
  
-+/* Stop the transfer right away: the receiver has decided that the response is
-+ * not acceptable. Without this, a response the parser has given up on is still
-+ * read until the server closes the connection or TIMEOUT_MSEC expires. */
++/* Uebertragung sofort beenden: Der Empfaenger hat entschieden, die Response
++ * nicht anzunehmen. Ohne das wird eine Response, die der Parser aufgegeben hat,
++ * weiter gelesen, bis der Server die Verbindung schliesst oder TIMEOUT_MSEC ablaeuft. */
 +void uclient_reject(struct uclient *cl) {
 +	request_done(cl, UCLIENT_ERROR_REJECTED);
 +}

@@ -35,11 +35,11 @@ index 0000000..93f31ad
 +++ b/package/gluon-state-check/files/usr/sbin/gluon-state-check
 @@ -0,0 +1,20 @@
 +#!/bin/sh
-+# Runs every executable in /lib/gluon/state/check.d/ and keeps one flag file
-+# per check in /var/gluon/state/: created (or truncated) while the check
-+# succeeds, removed otherwise. Same behaviour as the former Lua version,
-+# which loaded the Lua runtime every minute - on 64 MB devices straight
-+# from flash, because the page cache could not hold it.
++# Fuehrt jede ausfuehrbare Datei in /lib/gluon/state/check.d/ aus und haelt
++# je Check eine Flag-Datei in /var/gluon/state/: angelegt (oder geleert),
++# solange der Check gelingt, sonst entfernt. Gleiches Verhalten wie die
++# fruehere Lua-Fassung, die dafuer jede Minute die Lua-Laufzeit lud, auf
++# 64-MB-Geraeten direkt vom Flash, weil der Page Cache sie nicht halten konnte.
 +
 +state_dir=/var/gluon/state
 +check_dir=/lib/gluon/state/check.d

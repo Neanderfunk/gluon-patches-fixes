@@ -45,9 +45,9 @@ TMP="$(mktemp)"
 {
   echo "From: Freifunk im Neanderland <projekt@neanderfunk.de>"
   echo "Date: Sat, 12 Sep 2026 21:30:00 +0200"
-  echo "Subject: tunneldigger: reinit back-off that waits, no modprobe for a missing mesh-vpn"
+  echo "Subject: tunneldigger: Reinit-Backoff, der wartet, kein modprobe fuer ein fehlendes mesh-vpn"
   echo
-  echo "Adds $PKG_FILE; the reasoning is in the header of that patch."
+  echo "Fuegt $PKG_FILE hinzu; die Begruendung steht im Kopf dieses Patches."
   echo
   echo "diff --git a/$PKG_FILE b/$PKG_FILE"
   echo "new file mode 100644"

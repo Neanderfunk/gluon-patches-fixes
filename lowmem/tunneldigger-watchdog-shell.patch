@@ -35,15 +35,15 @@ index 0000000..7910ecb
 +++ b/files/usr/bin/tunneldigger-watchdog
 @@ -0,0 +1,17 @@
 +#!/bin/sh
-+# Restarts tunneldigger when the mesh VPN is enabled, but batman-adv has no
-+# originator via mesh-vpn. Same behaviour as the former Lua version, which
-+# loaded simple-uci every five minutes - on 64 MB devices straight from
-+# flash, because the page cache could not hold it.
++# Startet tunneldigger neu, wenn das Mesh-VPN an ist, batman-adv aber keinen
++# Originator ueber mesh-vpn hat. Gleiches Verhalten wie die fruehere
++# Lua-Fassung, die dafuer alle fuenf Minuten simple-uci lud, auf
++# 64-MB-Geraeten direkt vom Flash, weil der Page Cache es nicht halten konnte.
 +
 +[ "$(uci -q get tunneldigger.mesh_vpn.enabled)" = 1 ] || exit 0
 +
-+# Without an IPv4 address on br-wan no broker is reachable (the client is
-+# IPv4 only); a restart would just start the same failing loop again.
++# Ohne IPv4-Adresse auf br-wan ist kein Broker erreichbar (der Client kann
++# nur IPv4); ein Neustart wuerde nur dieselbe vergebliche Schleife neu beginnen.
 +ip -4 addr show dev br-wan 2>/dev/null | grep 'inet ' >/dev/null || exit 0
 +
 +if ! batctl o | grep 'mesh-vpn' >/dev/null; then

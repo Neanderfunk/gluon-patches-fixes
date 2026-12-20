@@ -45,23 +45,23 @@ Behebung in wizard.lua, bevor irgendein Feld etwas schreibt:
 +local fcntl = require 'posix.fcntl'
 +local unistd = require 'posix.unistd'
 +
-+-- Only one "Save & restart" at a time.
++-- Nur ein "Speichern & Neustarten" gleichzeitig.
 +--
-+-- gluon-reconfigure moves /etc/config/system and network aside, generates
-+-- defaults and migrates the old sections back (001-reset-uci,
-+-- 002-migrate-system, 998-commit). Two runs at once - a double tap, or a
-+-- browser that repeats the request on a bad WLAN - destroy each other's saved
-+-- copy: the node came back as "OpenWrt" with timezone UTC, and the network
-+-- configuration is at the same risk. Requests that arrive meanwhile would
-+-- also read the configuration while it is missing ("unable to find system
-+-- section").
++-- gluon-reconfigure schiebt /etc/config/system und network beiseite, erzeugt
++-- Standarddateien und holt die alten Abschnitte zurueck (001-reset-uci,
++-- 002-migrate-system, 998-commit). Zwei Laeufe gleichzeitig (ein Doppeltipp
++-- oder ein Browser, der die Anfrage auf schlechtem WLAN wiederholt) zerstoeren
++-- sich gegenseitig die gesicherte Kopie: Der Knoten kam als "OpenWrt" mit
++-- Zeitzone UTC zurueck, und die network-Konfiguration ist ebenso gefaehrdet.
++-- Anfragen, die in der Zwischenzeit eintreffen, wuerden ausserdem die
++-- Konfiguration lesen, waehrend sie fehlt ("unable to find system section").
 +--
-+-- The first submit of "Save & restart" takes LOCK before any field writes
-+-- anything, and puts the PID of its CGI process in it. Every other request
-+-- waits until the run is DONE and gets the reboot page only. A LOCK whose
-+-- process is gone without DONE (invalid form, an error, a page that loads
-+-- this model and stops early) is stale and taken over. The files live in
-+-- RAM and vanish with the reboot.
++-- Der erste Submit von "Speichern & Neustarten" nimmt LOCK, bevor ein Feld
++-- etwas schreibt, und traegt die PID seines CGI-Prozesses ein. Jede andere
++-- Anfrage wartet, bis der Lauf DONE ist, und bekommt nur die Neustart-Seite.
++-- Ein LOCK, dessen Prozess ohne DONE weg ist (ungueltiges Formular, ein
++-- Fehler, eine Seite, die dieses Model laedt und frueh aufhoert), ist
++-- verwaist und wird uebernommen. Die Dateien liegen im RAM, der Reboot loescht sie.
 +local LOCK = '/var/gluon/setup-mode/wizard-save'
 +local DONE = LOCK .. '.done'
 +local WAIT = 50 -- seconds; uhttpd ends CGI requests after 60
@@ -76,7 +76,7 @@ Behebung in wizard.lua, bevor irgendein Feld etwas schreibt:
 +
 +local function lock_stale()
 +	local pid = util.trim(util.readfile(LOCK) or '')
-+	-- An empty LOCK was created a moment ago and gets its PID right away.
++	-- Ein leeres LOCK wurde eben erst angelegt und bekommt seine PID sofort.
 +	return pid ~= '' and not unistd.access('/proc/' .. pid)
 +end
 +
@@ -135,9 +135,9 @@ Behebung in wizard.lua, bevor irgendein Feld etwas schreibt:
  	end
  end
  
-+-- An invalid form writes nothing; give the lock back right away, so that the
-+-- corrected submit is not taken for a second one. (Should this not run, the
-+-- lock is stale once this process has ended.)
++-- Ein ungueltiges Formular schreibt nichts; den Lock sofort freigeben, damit
++-- der korrigierte Submit nicht als zweiter gilt. (Laeuft das hier nicht, ist
++-- der Lock verwaist, sobald dieser Prozess beendet ist.)
 +local handle = f.handle
 +function f:handle()
 +	handle(self)

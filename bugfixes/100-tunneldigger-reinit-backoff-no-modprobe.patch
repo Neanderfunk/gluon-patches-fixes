@@ -1,29 +1,32 @@
 From: Freifunk im Neanderland <projekt@neanderfunk.de>
-Subject: client: reinit back-off that actually waits, no ioctl on a missing tunnel interface
+Subject: client: Reinit-Backoff, der wirklich wartet, kein ioctl auf ein fehlendes Tunnel-Interface
 
-A node with the mesh VPN enabled but no WAN uplink (mesh only via LAN or
-WLAN) keeps the CPU busy: load 1.5 on a TL-WDR3600, 0 % idle, three
-quarters of it in the kernel, about 1000 process starts per minute. On a
-64 MB Archer C25 the same loop reads modprobe from flash every time.
+Ein Knoten mit eingeschaltetem Mesh-VPN, aber ohne WAN-Uplink (Mesh nur
+ueber LAN oder WLAN) haelt die CPU beschaeftigt: Load 1,5 auf einem
+TL-WDR3600, 0 % idle, drei Viertel davon im Kernel, rund 1000 Prozessstarts
+pro Minute. Auf einem Archer C25 mit 64 MB liest dieselbe Schleife modprobe
+jedes Mal vom Flash.
 
-Two things add up:
+Zwei Dinge kommen zusammen:
 
-1. context_reinitialize() always ends with context_delete_tunnel(), which
-   does ioctl(SIOCGIFFLAGS) on the tunnel interface (mesh-vpn). Without a
-   broker that interface never exists, and for a missing interface the
-   kernel's dev_load() calls request_module("netdev-mesh-vpn") and
-   request_module("mesh-vpn"). The client waits for both modprobe runs
-   (seen as D state in call_usermodehelper_exec). Measured on the WDR3600:
-   115 modprobe runs in 30 s, all of them waited for by tunneldigger.
+1. context_reinitialize() endet immer mit context_delete_tunnel(), das
+   ioctl(SIOCGIFFLAGS) auf das Tunnel-Interface (mesh-vpn) ausfuehrt. Ohne
+   Broker gibt es dieses Interface nie, und fuer ein fehlendes Interface
+   ruft dev_load() im Kernel request_module("netdev-mesh-vpn") und
+   request_module("mesh-vpn") auf. Der Client wartet auf beide
+   modprobe-Laeufe (zu sehen als D-State in call_usermodehelper_exec).
+   Gemessen am WDR3600: 115 modprobe-Laeufe in 30 s, auf alle hat
+   tunneldigger gewartet.
 
-2. The 2 s back-off in STATE_REINIT never applies: context_reinitialize()
-   sets timer_reinit to 0, so is_timeout(&timer_reinit, 2) is true at
-   once. Without WAN the local resolver fails immediately and every broker
-   context cycles reinit -> resolve -> reinit; only the modprobe runs slow
-   it down.
+2. Der Backoff von 2 s in STATE_REINIT greift nie: context_reinitialize()
+   setzt timer_reinit auf 0, also ist is_timeout(&timer_reinit, 2) sofort
+   wahr. Ohne WAN scheitert der lokale Resolver sofort, und jeder
+   Broker-Kontext dreht reinit -> resolve -> reinit; nur die modprobe-Laeufe
+   bremsen ihn.
 
-Check /sys/class/net/<iface> before the ioctl, and start the back-off at
-reinit time, so a context waits the intended 2 s before trying again.
+Vor dem ioctl /sys/class/net/<iface> pruefen und den Backoff schon beim
+Reinit starten, damit ein Kontext die vorgesehenen 2 s wartet, bevor er es
+erneut versucht.
 
 Signed-off-by: Freifunk im Neanderland <projekt@neanderfunk.de>
 ---
@@ -34,9 +37,9 @@ Signed-off-by: Freifunk im Neanderland <projekt@neanderfunk.de>
    ctx->timer_cookie = 0;
    ctx->timer_tunnel = 0;
 -  ctx->timer_reinit = 0;
-+  // Start the reinit back-off now. With 0, is_timeout() in STATE_REINIT fired
-+  // at once, and without WAN (DNS fails immediately) the context looped
-+  // through reinit/resolve as fast as the CPU allowed.
++  // Reinit-Backoff jetzt starten. Mit 0 feuerte is_timeout() in STATE_REINIT
++  // sofort, und ohne WAN (DNS scheitert sofort) lief der Kontext so schnell
++  // durch reinit/resolve, wie die CPU es zuliess.
 +  ctx->timer_reinit = now;
    ctx->timer_keepalive = now;
    ctx->timer_resolving = -1;
@@ -46,9 +49,9 @@ Signed-off-by: Freifunk im Neanderland <projekt@neanderfunk.de>
  void context_delete_tunnel(l2tp_context *ctx)
  {
 -  // Take the interface down.
-+  // Take the interface down, if there is one. Check sysfs first: an ioctl on
-+  // a missing interface makes the kernel call request_module("netdev-<if>")
-+  // and request_module("<if>") (dev_load), i.e. two modprobe runs per reinit.
++  // Interface herunterfahren, falls es eines gibt. Erst sysfs pruefen: Ein
++  // ioctl auf ein fehlendes Interface loest im Kernel request_module("netdev-<if>")
++  // und request_module("<if>") aus (dev_load): zwei modprobe-Laeufe je Reinit.
 +  char sysfs_path[IFNAMSIZ + 16];
 +  snprintf(sysfs_path, sizeof(sysfs_path), "/sys/class/net/%s", ctx->tunnel_iface);
    struct ifreq ifr;

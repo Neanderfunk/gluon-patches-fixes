@@ -1,27 +1,27 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Freifunk im Neanderland <projekt@neanderfunk.de>
 Date: Sat, 12 Sep 2026 23:00:00 +0200
-Subject: respondd-module-airtime: leave out busy/rx/tx larger than active
+Subject: respondd-module-airtime: busy/rx/tx weglassen, wenn groesser als active
 
-busy, rx and tx are shares of the channel time and can never exceed it.
-mt76 (MT7915/MT7981 family) sometimes reports survey counters that ran
-below zero, close to 2^64, and keep counting from there. Passed on
-unchecked, json_object_new_int64() turns them into negative numbers, and
-the map shows channel utilisation far above 100 % or below 0.
+busy, rx und tx sind Anteile der Kanalzeit und koennen sie nie uebersteigen.
+mt76 (MT7915/MT7981-Familie) meldet manchmal Survey-Counter, die unter null
+gelaufen sind, nahe 2^64, und von dort weiterzaehlen. Ungeprueft
+weitergegeben macht json_object_new_int64() daraus negative Zahlen, und die
+Karte zeigt eine Kanalauslastung weit ueber 100 % oder unter 0.
 
-Seen on the Neanderfunk map, 12 h of 5-minute deltas: 345 values outside
-0..1, almost all from mt76 radios. D-Link DAP-X1860: busy stuck at about
-9.3e15 ms. ZyXEL NWA50AX Pro (MT7981): busy 18446744072895899 while active
-is 27980645.
+Gesehen auf der Neanderfunk-Karte, 12 h mit 5-Minuten-Deltas: 345 Werte
+ausserhalb von 0..1, fast alle von mt76-Radios. D-Link DAP-X1860: busy
+haengt bei etwa 9.3e15 ms. ZyXEL NWA50AX Pro (MT7981): busy
+18446744072895899 bei active 27980645.
 
-Such a value is now left out of the entry; frequency, noise and active
-stay, so the map shows no utilisation instead of nonsense. Plausible
-values are passed on unchanged (compared on a Cudy WR3000S against the
-unpatched module on a second respondd port: identical).
+Ein solcher Wert fehlt jetzt im Eintrag; frequency, noise und active
+bleiben, die Karte zeigt also keine Auslastung statt Unsinn. Plausible
+Werte gehen unveraendert durch (auf einem Cudy WR3000S gegen das
+ungepatchte Modul auf einem zweiten respondd-Port verglichen: identisch).
 
-Not covered: counters that jump between different series which are each
-below active; that needs a fix in mt76 or a map that discards implausible
-deltas.
+Nicht abgedeckt: Counter, die zwischen verschiedenen Reihen springen, von
+denen jede fuer sich unter active liegt; dafuer braucht es einen Fix in mt76
+oder eine Karte, die unplausible Deltas verwirft.
 
 Signed-off-by: Freifunk im Neanderland <projekt@neanderfunk.de>
 ---
@@ -64,12 +64,12 @@ index 9ce35a1..5594f89 100644
 +}
 +
 +/*
-+ * busy, rx and tx are shares of the channel time ("active") and can never be
-+ * larger than it. mt76 (MT7915/MT7981) sometimes reports counters that ran
-+ * below zero (close to 2^64, which json-c turns into a negative int64) or
-+ * that stick at such a value and keep counting from there. Such a value is
-+ * left out, so the map shows no utilisation instead of several thousand
-+ * percent; frequency, noise and active stay.
++ * busy, rx und tx sind Anteile der Kanalzeit ("active") und koennen nie
++ * groesser sein. mt76 (MT7915/MT7981) meldet manchmal Counter, die unter
++ * null gelaufen sind (nahe 2^64, json-c macht daraus ein negatives int64)
++ * oder bei einem solchen Wert haengen und von dort weiterzaehlen. Ein
++ * solcher Wert wird weggelassen, damit die Karte keine Auslastung zeigt
++ * statt mehrerer tausend Prozent; frequency, noise und active bleiben.
 + */
 +static void add_share(struct json_object *obj, const char *name, bool have, uint64_t value, uint64_t active) {
 +	if (!have || value > active)
@@ -87,8 +87,8 @@ index 9ce35a1..5594f89 100644
  	// required attributes.
  	unsigned int req_fields = 0;
  
-+	// active, busy, rx and tx as numbers; busy, rx and tx are only added
-+	// to the JSON object after the loop, once active is known.
++	// active, busy, rx und tx als Zahlen; busy, rx und tx kommen erst nach
++	// der Schleife ins JSON-Objekt, wenn active bekannt ist.
 +	uint64_t active = 0, busy = 0, rx = 0, tx = 0;
 +	bool have_busy = false, have_rx = false, have_tx = false;
 +
