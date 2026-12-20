@@ -95,7 +95,7 @@ index 2d630a9..d90e50b 100644
  
 +		ctx->received += len;
 +		if (ctx->received > MAX_MANIFEST_BYTES) {
-+			fputs("autoupdater: error: manifest exceeds limit of " STRINGIFY(MAX_MANIFEST_BYTES) " bytes\n", stderr);
++			fprintf(stderr, "autoupdater: error: manifest exceeds limit of %d bytes\n", MAX_MANIFEST_BYTES);
 +			ctx->rejected = true;
 +			uclient_reject(cl);
 +			return;
@@ -110,7 +110,7 @@ index 2d630a9..d90e50b 100644
  
 -			parse_line(line, &ctx->m, ctx->s->branch, platforminfo_get_image_name());
 +			if (!parse_line(line, &ctx->m, ctx->s->branch, platforminfo_get_image_name())) {
-+				fputs("autoupdater: error: manifest has more than " STRINGIFY(MAX_SIGNATURES) " signatures\n", stderr);
++				fprintf(stderr, "autoupdater: error: manifest has more than %d signatures\n", MAX_SIGNATURES);
 +				ctx->rejected = true;
 +				uclient_reject(cl);
 +				return;
