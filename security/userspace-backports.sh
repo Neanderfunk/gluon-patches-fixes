@@ -9,6 +9,24 @@
 #   dnsmasq 0124-0126 EDNS-Default 1232 (CVE-2023-28450), 0125 kappt die
 #                     weitergereichte Groesse; 0126 allein schneidet in 2.80
 #                     grosse Antworten ohne TC-Bit ab, nur als Dreierreihe nehmen
+#   dnsmasq 0127-0133 aus den 36 Fixen 001-036 (OpenWrt 25.12, Dez. 2026) die,
+#                     deren Fehler es in 2.80 gibt (Durchsicht 20.12.2026):
+#                     004 Hostname an dhcp-script, 011/029 DHCPv6-FQDN-Grenzen,
+#                     018 send_ra_alias Use-after-free, 023 ECS-Option 1 Byte
+#                     hinter dem Puffer, 028 dhcp-name-match "wpad.x", 035
+#                     querystr 2 Byte Heap-Schreiben. 023/028 angepasst.
+#                     Nicht uebernommen, weil 2.80 den Fehler nicht hat:
+#                     001/013/015 (Blockdata-Kette fuer beliebige RRs gibt es
+#                     erst ab 2.86; 2.80 schliesst die Pipe bei Fehlern), 002/003
+#                     (Retry-Pfad mit Stash und 0x20-Kodierung), 008/021/026
+#                     (2.80 cacht kein SOA, skip_name prueft gegen Paketende),
+#                     016 (Kind schreibt im Alarm-Handler nicht in die Pipe),
+#                     010 (kein TFTP-Prefetch), 005/006/009 (Laufzeit,
+#                     DNSSEC). Alles in dnssec.c (007, 012, 020, 031-034):
+#                     ohne DNSSEC gebaut. Nicht erreicht, weil auf dem Knoten
+#                     aus: 014 TFTP, 017/027/030 DHCP-Relay, 022 DHCPv6-Tags.
+#                     019/024/025/036 (SAD-DNS-Abwehr per connect()) sind ein
+#                     Umbau der Upstream-Sockets, nicht portiert.
 #   uclient 100/101   state-change-Timeout beim Trennen, Content-Length und
 #                     Chunk-Groessen pruefen
 #   odhcp6c 100       Advertise-IA Overread (WAN), von Hand angepasst
