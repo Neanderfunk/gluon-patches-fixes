@@ -16,6 +16,11 @@
 #   ubus 100-102      ubusd Pattern-Laengen und Event-ACL (CVE-2025-62526)
 #   autoupdater 100/101  uclient: early returns, Segfault nach abgebrochenem
 #                     HTTP-Request (Gluon-packages 5521926, e4bd7a4)
+#   autoupdater 102   feindliche Manifest-Responses sofort abbrechen (ueberlange
+#                     Zeile, ueber 1 MiB, mehr als 64 Signaturen; Response ohne
+#                     "---" als "kein Manifest"), Port der 2025.1-Haertung, seit
+#                     20.12.2026; dort am Testbed bestanden. Hier: patch -F0 auf
+#                     9f4be8aa hinter 100/101, Syntaxpruefung gcc 14.3 -Wall
 #   sse-multiplex 100 Pipe-FD-Leck der Statusseite (Gluon-packages 04d2b6f)
 #
 # Die Patchdateien liegen unter userspace-backports/ in derselben Pfadstruktur

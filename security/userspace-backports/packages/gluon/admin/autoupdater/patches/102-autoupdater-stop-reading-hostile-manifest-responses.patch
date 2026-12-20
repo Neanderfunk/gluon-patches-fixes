@@ -1,0 +1,286 @@
+From 87ebaf9dadc79b557f8254d4c5972a30828ccebe Mon Sep 17 00:00:00 2001
+From: Freifunk im Neanderland <projekt@neanderfunk.de>
+Date: Sun, 20 Dec 2026 23:00:00 +0100
+Subject: [PATCH] autoupdater: Lesen feindlicher Manifest-Responses abbrechen statt sie auszusitzen
+
+Die Mirrors sprechen reines HTTP. Signaturen schuetzen den Inhalt eines
+Manifests, aber nicht den Weg dorthin: Wer auf dem Pfad sitzt, kann einen
+Knoten ganz ohne Signatur beschaeftigen. Auf Geraeten mit 32 MB RAM kann
+eine endlose Response den Knoten in den OOM treiben.
+
+- Eine Zeile laenger als MAX_LINE_LENGTH bricht die Uebertragung sofort ab,
+  statt den Socket bis TIMEOUT_MSEC (300 s) ungelesen stehen zu lassen.
+- Die ganze Response ist auf MAX_MANIFEST_BYTES (1 MiB) begrenzt, die Zahl
+  der Signaturen auf MAX_SIGNATURES (64).
+- Nicht auswertbare Zeilen im Signaturbereich werden gezaehlt und einmal je
+  Lauf gemeldet statt je Zeile.
+- Eine Response ohne die Zeile "---" meldet der Autoupdater als "kein
+  Manifest" statt "only carried 0 valid signatures".
+- Die Grenzen erscheinen in den Meldungen als Zahl.
+
+Eine abgelehnte Response endet mit "Response rejected by the receiver",
+danach kommt wie bei jedem Download-Fehler der naechste Mirror.
+Gueltige Manifeste werden wie bisher geparst.
+
+[Backport des 2025.1-Patches (gluon-patches-fixes 87ebaf9, dort Paketpatch
+ 0101 auf gluon-packages 5542558) auf freifunk-gluon/packages v2021.1.x
+ 9f4be8aa hinter 100/101. Paketpatch, Pfade relativ zu src/. Angepasst:
+ Enum- und Header-Kontext in uclient.c/uclient.h, im Manifest-Block von
+ autoupdate() gibt es in 2021.1 kein uclient_interrupted_signal().]
+
+Signed-off-by: Freifunk im Neanderland <projekt@neanderfunk.de>
+---
+ autoupdater.c | 41 ++++++++++++++++++++++++++++++++++++++---
+ manifest.c    | 26 ++++++++++++++++----------
+ manifest.h    |  9 ++++++++-
+ uclient.c     | 11 +++++++++++
+ uclient.h     |  1 +
+ 5 files changed, 74 insertions(+), 14 deletions(-)
+
+diff --git a/autoupdater.c b/autoupdater.c
+index 8d8bc74..e352b97 100644
+--- a/autoupdater.c
++++ b/autoupdater.c
+@@ -51,6 +51,10 @@
+ 
+ 
+ #define MAX_LINE_LENGTH 512
++/* Obergrenze fuer eine ganze Manifest-Response samt Signaturbereich. Echte
++ * Manifeste bleiben weit darunter (einige hundert KiB, selbst mit den alten
++ * Zeilenformaten fuer jedes Modell); das stoppt nur endlose oder aufgefuellte Responses. */
++#define MAX_MANIFEST_BYTES (1024 * 1024)
+ #define STRINGIFY(str) #str
+ 
+ static const char *const download_d_dir = "/usr/lib/autoupdater/download.d";
+@@ -66,6 +70,8 @@ struct recv_manifest_ctx {
+ 	struct manifest m;
+ 	char buf[MAX_LINE_LENGTH + 1];
+ 	char *ptr;
++	size_t received;
++	bool rejected;
+ };
+ 
+ struct recv_image_ctx {
+@@ -217,16 +223,29 @@ static void recv_manifest_cb(struct uclient *cl) {
+ 	char *newline;
+ 	int len;
+ 
++	if (ctx->rejected)
++		return;
++
+ 	while (true) {
+ 		if (ctx->ptr - ctx->buf == MAX_LINE_LENGTH) {
+-			fputs("autoupdater: error: encountered manifest line exceeding limit of " STRINGIFY(MAX_LINE_LENGTH) " characters\n", stderr);
+-			break;
++			fprintf(stderr, "autoupdater: error: encountered manifest line exceeding limit of %d characters\n", MAX_LINE_LENGTH);
++			ctx->rejected = true;
++			uclient_reject(cl);
++			return;
+ 		}
+ 		len = uclient_read_account(cl, ctx->ptr, MAX_LINE_LENGTH - (ctx->ptr - ctx->buf));
+ 		if (len <= 0)
+ 			break;
+ 		ctx->ptr[len] = '\0';
+ 
++		ctx->received += len;
++		if (ctx->received > MAX_MANIFEST_BYTES) {
++			fprintf(stderr, "autoupdater: error: manifest exceeds limit of %d bytes\n", MAX_MANIFEST_BYTES);
++			ctx->rejected = true;
++			uclient_reject(cl);
++			return;
++		}
++
+ 		char *line = ctx->buf;
+ 		while (true) {
+ 			newline = strchr(line, '\n');
+@@ -234,7 +253,12 @@ static void recv_manifest_cb(struct uclient *cl) {
+ 				break;
+ 			*newline = '\0';
+ 
+-			parse_line(line, &ctx->m, ctx->s->branch, platforminfo_get_image_name());
++			if (!parse_line(line, &ctx->m, ctx->s->branch, platforminfo_get_image_name())) {
++				fprintf(stderr, "autoupdater: error: manifest has more than %d signatures\n", MAX_SIGNATURES);
++				ctx->rejected = true;
++				uclient_reject(cl);
++				return;
++			}
+ 			line = newline + 1;
+ 		}
+ 
+@@ -293,11 +317,22 @@ static bool autoupdate(const char *mirror, struct settings *s, int lock_fd) {
+ 	/* Download manifest */
+ 	ecdsa_sha256_init(&m->hash_ctx);
+ 	int err_code = get_url(manifest_url, recv_manifest_cb, &manifest_ctx, -1, s->old_version);
++	if (m->garbage_signatures)
++		fprintf(stderr, "autoupdater: warning: %zu unparsable line(s) in signature area\n", m->garbage_signatures);
+ 	if (err_code != 0) {
+ 		fprintf(stderr, "autoupdater: warning: error downloading manifest: %s\n", uclient_get_errmsg(err_code));
+ 		goto out;
+ 	}
+ 
++	/* Ohne die Zeile "---" ist die Response kein Manifest, etwa eine
++	 * HTML-Seite, die ein Mirror fuer unbekannte Pfade mit 200 ausliefert.
++	 * Das eigens melden: die Signaturpruefung darunter meldete sonst "only
++	 * carried 0 valid signatures" und fuehrte bei der Fehlersuche in die Irre. */
++	if (!m->sep_found) {
++		fprintf(stderr, "autoupdater: warning: %s is not a manifest (no \"---\" line)\n", manifest_url);
++		goto out;
++	}
++
+ 	/* Check manifest signatures */
+ 	{
+ 		ecc_int256_t hash;
+diff --git a/manifest.c b/manifest.c
+index fae3343..fe145e1 100644
+--- a/manifest.c
++++ b/manifest.c
+@@ -78,14 +78,18 @@ static bool parse_rfc3339(const char *input, time_t *date) {
+ }
+ 
+ 
+-void parse_line(char *line, struct manifest *m, const char *branch, const char *image_name) {
++bool parse_line(char *line, struct manifest *m, const char *branch, const char *image_name) {
+ 	if (m->sep_found) {
++		if (m->n_signatures >= MAX_SIGNATURES)
++			return false;
++
+ 		ecdsa_signature_t *sig = safe_malloc(sizeof(ecdsa_signature_t));
+ 
+ 		if (!parsehex(sig, line, sizeof(*sig))) {
+ 			free(sig);
+-			fprintf(stderr, "autoupdater: warning: garbage in signature area: %s\n", line);
+-			return;
++			/* zaehlt und meldet der Aufrufer einmal, nicht einmal je Zeile */
++			m->garbage_signatures++;
++			return true;
+ 		}
+ 		m->n_signatures++;
+ 		m->signatures = safe_realloc(m->signatures, m->n_signatures * sizeof(ecdsa_signature_t *));
+@@ -102,14 +106,14 @@ void parse_line(char *line, struct manifest *m, const char *branch, const char *
+ 
+ 		else if (!strncmp(line, "DATE=", 5)) {
+ 			if (m->date_ok)
+-				return;
++				return true;
+ 
+ 			m->date_ok = parse_rfc3339(&line[5], &m->date);
+ 		}
+ 
+ 		else if (!strncmp(line, "PRIORITY=", 9)) {
+ 			if (m->priority_ok)
+-				return;
++				return true;
+ 
+ 			m->priority = strtof(&line[9], NULL);
+ 			m->priority_ok = true;
+@@ -117,7 +121,7 @@ void parse_line(char *line, struct manifest *m, const char *branch, const char *
+ 
+ 		else {
+ 			if (m->model_ok)
+-				return;
++				return true;
+ 
+ 			char *model = strtok(line, " ");
+ 			char *version = strtok(NULL, " ");
+@@ -125,13 +129,13 @@ void parse_line(char *line, struct manifest *m, const char *branch, const char *
+ 			char *imagesize = strtok(NULL, " ");
+ 			char *filename = strtok(NULL, " ");
+ 			if (!filename || strtok(NULL, " "))
+-				return;
++				return true;
+ 
+ 			if (strcmp(model, image_name) != 0)
+-				return;
++				return true;
+ 
+ 			if (!parsehex(m->image_hash, checksum, ECDSA_SHA256_HASH_SIZE))
+-				return;
++				return true;
+ 
+ 			{
+ 
+@@ -140,7 +144,7 @@ void parse_line(char *line, struct manifest *m, const char *branch, const char *
+ 				errno = 0;
+ 				unsigned long long val = strtoull(imagesize, &endptr, 10);
+ 				if (errno || *endptr || val > SSIZE_MAX)
+-					return;
++					return true;
+ 
+ 				m->imagesize = val;
+ 			}
+@@ -151,4 +155,6 @@ void parse_line(char *line, struct manifest *m, const char *branch, const char *
+ 			m->model_ok = true;
+ 		}
+ 	}
++
++	return true;
+ }
+diff --git a/manifest.h b/manifest.h
+index f121c6d..2de3c5a 100644
+--- a/manifest.h
++++ b/manifest.h
+@@ -47,11 +47,18 @@ struct manifest {
+ 	ssize_t imagesize;
+ 
+ 	size_t n_signatures;
++	size_t garbage_signatures;
+ 	ecdsa_signature_t **signatures;
+ 	ecdsa_sha256_context_t hash_ctx;
+ };
+ 
+ 
++/* Mehr Signaturen braucht es nie (eine Site hat nur eine Handvoll
++ * oeffentlicher Schluessel), und jede kostet eine Allokation. */
++#define MAX_SIGNATURES 64
++
++
+ void clear_manifest(struct manifest *m);
+ 
+-void parse_line(char *line, struct manifest *m, const char *branch, const char *image_name);
++/* Gibt false zurueck, wenn das Manifest abgelehnt werden muss (zu viele Signaturen). */
++bool parse_line(char *line, struct manifest *m, const char *branch, const char *image_name);
+diff --git a/uclient.c b/uclient.c
+index 5b5c7cf..74b06e2 100644
+--- a/uclient.c
++++ b/uclient.c
+@@ -42,6 +42,7 @@ enum uclient_own_error_code {
+ 	UCLIENT_ERROR_TOO_MANY_REDIRECTS,
+ 	UCLIENT_ERROR_CONNECTION_RESET_PREMATURELY,
+ 	UCLIENT_ERROR_SIZE_MISMATCH,
++	UCLIENT_ERROR_REJECTED,
+ 	UCLIENT_ERROR_STATUS_CODE = 1024,
+ };
+ 
+@@ -66,6 +67,8 @@ const char *uclient_get_errmsg(int code) {
+ 		return "Connection reset prematurely";
+ 	case UCLIENT_ERROR_SIZE_MISMATCH:
+ 		return "Incorrect file size";
++	case UCLIENT_ERROR_REJECTED:
++		return "Response rejected by the receiver";
+ 	default:
+ 		return "Unknown error";
+ 	}
+@@ -78,6 +81,14 @@ static void request_done(struct uclient *cl, int err_code) {
+ }
+ 
+ 
++/* Uebertragung sofort beenden: Der Empfaenger hat entschieden, die Response
++ * nicht anzunehmen. Ohne das wird eine Response, die der Parser aufgegeben hat,
++ * weiter gelesen, bis der Server die Verbindung schliesst oder TIMEOUT_MSEC ablaeuft. */
++void uclient_reject(struct uclient *cl) {
++	request_done(cl, UCLIENT_ERROR_REJECTED);
++}
++
++
+ static void header_done_cb(struct uclient *cl) {
+ 	const struct blobmsg_policy policy = {
+ 		.name = "content-length",
+diff --git a/uclient.h b/uclient.h
+index 4478e05..4d29912 100644
+--- a/uclient.h
++++ b/uclient.h
+@@ -52,3 +52,4 @@ ssize_t uclient_read_account(struct uclient *cl, char *buf, int len);
+ 
+ int get_url(const char *url, void (*read_cb)(struct uclient *cl), void *cb_data, ssize_t len, const char *firmware_version);
+ const char *uclient_get_errmsg(int code);
++void uclient_reject(struct uclient *cl);
