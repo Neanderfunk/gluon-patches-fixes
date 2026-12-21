@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# mt76: neun Fixe, die in openwrt-24.10 (mt76 eb567bc7) fehlen. Keine CVE.
+# mt76: zehn Fixe, die in openwrt-24.10 (mt76 eb567bc7) fehlen. Keine CVE.
 #
 # RX-Fixe (950-952 Felix Fietkau 29.11.2026, 953 Maoyi Xie 30.11.2026, 954
 # Jiale Yao 25.09.2026):
@@ -36,12 +36,19 @@
 #                 senden (der Empfaenger verwirft ihn als Replay). Wirkt nur
 #                 bei verschluesseltem WLAN, etwa dem privaten WLAN.
 # In OpenWrt main seit mt76 a09ffc45 (957) und 610d5b98 (955, 956, 958).
-# Nicht uebernommen: 6a2f1454 (A-MSDU-Teile nach Abmelden der Station,
-# Use-after-free), passt nicht ohne Anpassung auf eb567bc7.
+#
+# Nachtrag 21.12.2026:
+#   959 6a2f1454  A-MSDU-Teile verwerfen, wenn die Station inzwischen
+#                 abgemeldet ist (Use-after-free im gemeinsamen RX-Pfad).
+#                 Wirkt fuer mt7915 (MT7915, MT7981, MT7986) und mt7615
+#                 (MT7615, MT7613, MT7663, MT7629), in allen WLANs.
+#                 Rueckportierung: nur der Kontext angepasst, die
+#                 geaenderten Zeilen sind dieselben wie im Original.
+#                 In OpenWrt main (mt76 8ff5a5a1), nicht in 24.10/25.12.
 #
 # Geprueft am 20.12.2026: 950-958 unveraendert auf eb567bc7 (Quellarchiv mit
 # OpenWrts PKG_MIRROR_HASH), hinter OpenWrts Paketpatches 100-401, mit
-# patch -F0. Nicht kompiliert.
+# patch -F0. Am 21.12.2026 ebenso 959 hinter 100-958. Nicht kompiliert.
 # Bricht ab, sobald openwrt-24.10 mt76 anhebt: dann pruefen, welche Fixe
 # enthalten sind, und das Skript anpassen oder streichen.
 #
@@ -52,14 +59,14 @@
 SRC="$PATCH_DIR/openwrt"
 MT76_PIN=eb567bc7f9b692bbf1ddfe31dd740861c58ec85b
 
-echo "mt76: Fixe 950-958 (RX-Pruefungen, mt7915-Station, MT7663-Gruppenrahmen, mt76x02-PN)"
+echo "mt76: Fixe 950-959 (RX-Pruefungen, mt7915-Station, MT7663-Gruppenrahmen, mt76x02-PN, RX-A-MSDU)"
 
 enter_dir openwrt
 
 mk=package/kernel/mt76/Makefile
 [ -f "$mk" ] || patch_abort "$mk gibt es nicht - passt der Pfad noch zum Baum?"
 grep -q "^PKG_SOURCE_VERSION:=$MT76_PIN\$" "$mk" \
-  || patch_abort "mt76 ist nicht mehr auf $MT76_PIN - Fixe 950-958 dort pruefen."
+  || patch_abort "mt76 ist nicht mehr auf $MT76_PIN - Fixe 950-959 dort pruefen."
 
 while read -r rel; do
   dir="$(dirname "$rel")"
