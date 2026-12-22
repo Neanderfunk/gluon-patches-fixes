@@ -149,6 +149,12 @@ do_patch ()
   # fragen und den Build haengen zu lassen.
   # --no-backup-if-mismatch: ohne das legt patch bei jedem Versatz eine
   # .orig-Kopie neben der Zieldatei an. Siehe remove_patch_leftovers.
+  #
+  # Vorher ein Trockenlauf: Passt nur ein Teil der Hunks, schreibt patch die
+  # passenden trotzdem. Der naechste Aufruf faende dann das Pruefmuster und
+  # meldete den halben Patch als erledigt.
+  patch -p1 -f --dry-run "${PATCH_STRICT[@]}" <"$patch_file" \
+    || patch_abort "$patch_file passt nicht zum Baum, nichts geaendert."
   patch -p1 -f "${PATCH_STRICT[@]}" --no-backup-if-mismatch <"$patch_file" \
     || patch_abort "$patch_file liess sich nicht anwenden."
   echo "  $patch_file: angewendet."

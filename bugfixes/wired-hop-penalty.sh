@@ -15,14 +15,16 @@
 echo "gluon_wired: hop_penalty als Option anmelden"
 
 # Gluon v2025.1.x traegt die Anmeldung seit d62b48df (11.12.2026, Backport
-# von #3875) selbst, als erste Zeile. Unser Patch greift dann mit Versatz 1
-# trotzdem und setzt die Zeile doppelt. Steht sie schon drin, ohne dass
-# unser Patch rueckwaerts passt, kommt sie von upstream: dann abbrechen,
-# damit Skript und Patch beim Gluon-Bump rausfliegen.
+# von #3875) selbst, als erste Zeile. Unser Patch griffe dann mit Versatz 1
+# trotzdem und setzte die Zeile doppelt. Steht sie schon drin, ohne dass
+# unser Patch rueckwaerts passt, kommt sie von upstream: nichts tun. Kein
+# Abbruch, sonst liefen die Skripte dahinter (security/) nicht mehr.
+# Skript, Patch und Eintrag in apply.sh entfallen mit dem Gluon-Bump.
 WIRED="package/gluon-core/files/lib/netifd/proto/gluon_wired.sh"
 if grep -q 'proto_config_add_int hop_penalty' "$WIRED" \
    && ! patch -R -p1 -s -f --dry-run "${PATCH_STRICT[@]}" <"$PATCH_DIR/wired-hop-penalty.patch" >/dev/null 2>&1; then
-  patch_abort "Gluon meldet hop_penalty in $WIRED schon selbst an (upstream d62b48df); bugfixes/wired-hop-penalty.* und den Eintrag in apply.sh entfernen."
+  echo "  HINWEIS: Gluon meldet hop_penalty schon selbst an (ab d62b48df), Patch entfaellt."
+  exit 0
 fi
 
 apply_patch "$PATCH_DIR/wired-hop-penalty.patch" \
