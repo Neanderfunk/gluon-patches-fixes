@@ -1,0 +1,39 @@
+gluon-respondd: Cache-Zeiten dort ablegen, wo respondd sie sucht
+
+respondd liest <abfrage>.cache aus dem Verzeichnis der Module. Seit Gluon
+5e086da6 (2018-03-08) ist das /usr/lib/respondd, die Dateien blieben aber in
+/lib/gluon/respondd. Seitdem greift der Cache nicht, jede Anfrage rechnet alles
+neu.
+
+Zeiten in ms, zwei davon kuerzer als in Gluon:
+  nodeinfo    60000  (Gluon 300000): Aenderungen an Name, Standort oder
+                     Adressen sind nach spaetestens einer Minute sichtbar
+  statistics   2000  (Gluon 5000): die Statusseite fragt alle 3 s; mit 5 s
+                     bekaeme sie jedes zweite Mal dieselben Werte und zeigte
+                     leere Datenraten
+  neighbours  10000  (wie Gluon)
+
+--- a/package/gluon-respondd/files/lib/gluon/respondd/neighbours.cache
++++ b/package/gluon-respondd/files/lib/gluon/respondd/neighbours.cache	1970-01-01 00:00:00.000000000 +0000
+@@ -1 +0,0 @@
+-10000
+--- a/package/gluon-respondd/files/lib/gluon/respondd/nodeinfo.cache
++++ b/package/gluon-respondd/files/lib/gluon/respondd/nodeinfo.cache	1970-01-01 00:00:00.000000000 +0000
+@@ -1 +0,0 @@
+-300000
+--- a/package/gluon-respondd/files/lib/gluon/respondd/statistics.cache
++++ b/package/gluon-respondd/files/lib/gluon/respondd/statistics.cache	1970-01-01 00:00:00.000000000 +0000
+@@ -1 +0,0 @@
+-5000
+--- a/package/gluon-respondd/files/usr/lib/respondd/neighbours.cache	1970-01-01 00:00:00.000000000 +0000
++++ b/package/gluon-respondd/files/usr/lib/respondd/neighbours.cache
+@@ -0,0 +1 @@
++10000
+--- a/package/gluon-respondd/files/usr/lib/respondd/nodeinfo.cache	1970-01-01 00:00:00.000000000 +0000
++++ b/package/gluon-respondd/files/usr/lib/respondd/nodeinfo.cache
+@@ -0,0 +1 @@
++60000
+--- a/package/gluon-respondd/files/usr/lib/respondd/statistics.cache	1970-01-01 00:00:00.000000000 +0000
++++ b/package/gluon-respondd/files/usr/lib/respondd/statistics.cache
+@@ -0,0 +1 @@
++2000
