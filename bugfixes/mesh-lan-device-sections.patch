@@ -1,0 +1,60 @@
+gluon-core: mesh_other: vorhandene device-Abschnitte weiterverwenden
+
+Hat ein Board mehrere einzelne LAN-Ports und setzt board.json fuer "lan"
+eine MAC, legt config_generate je Port einen device-Abschnitt mit macaddr
+an. 020-interfaces laesst diese Abschnitte absichtlich stehen. Ist das LAN
+im Mesh, legt 210-interface-mesh danach je Port einen zweiten mit isolate
+an.
+
+netifd wendet gleichnamige device-Abschnitte nacheinander an
+(config_init_devices), jeder ersetzt die Einstellungen des vorigen. Folge:
+Bei jedem "ubus call network reload", also auch bei "wifi reconf", fallen
+die LAN-Ports aus der Bridge und kommen wieder, auch ohne Aenderung, und
+die MAC aus board.json geht verloren.
+
+Fix: isolate in den vorhandenen Abschnitt des Ports setzen, nur ohne einen
+solchen einen neuen anlegen. Gibt es schon mehrere (R7800 und C2600: MAC
+und conduit), kommt isolate in den letzten, denn der gilt am Ende.
+
+Gefunden am 23.12.2026 am Mercusys MR80X v2 (26122216bro), dort je Port
+zwei Abschnitte. Mit einem zusammengefassten Abschnitt (von Hand per
+uci-Delta) blieben die Ports bei zwei Reloads in der Bridge, die MAC
+stimmte. Der Patch selbst ist mit der echten uci-Bibliothek an fuenf
+Konfigurationen geprueft: ohne LAN-MAC, mit nur einem Port und ohne
+LAN-Mesh bleibt die Ausgabe gleich.
+Stand Gluon main und v2025.1.x am 23.12.2026: unveraendert betroffen.
+
+diff --git a/package/gluon-core/luasrc/lib/gluon/upgrade/210-interface-mesh b/package/gluon-core/luasrc/lib/gluon/upgrade/210-interface-mesh
+--- a/package/gluon-core/luasrc/lib/gluon/upgrade/210-interface-mesh
++++ b/package/gluon-core/luasrc/lib/gluon/upgrade/210-interface-mesh
+@@ -51,11 +51,26 @@ if #mesh_interfaces_other > 0 then
+ 		iftype = 'bridge'
+ 		ifname = ifnames
+ 
++		-- config_generate may already have added device sections for the
++		-- ports (MAC address from board.json). netifd applies sections with
++		-- the same name one after another, so a second one would drop the
++		-- MAC address and cause the ports to flap on each network reload.
++		local device_sections = {}
++		uci:foreach('network', 'device', function(dev)
++			if dev.name then
++				device_sections[dev.name] = dev['.name']
++			end
++		end)
++
+ 		for _, iface in ipairs(ifname) do
+-			uci:section('network', 'device', nil, {
+-				name = iface,
+-				isolate = true,
+-			})
++			if device_sections[iface] then
++				uci:set('network', device_sections[iface], 'isolate', true)
++			else
++				uci:section('network', 'device', nil, {
++					name = iface,
++					isolate = true,
++				})
++			end
+ 		end
+ 
+ 	end
