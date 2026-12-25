@@ -30,6 +30,7 @@ PRE_UPDATE=(
   build/disable-manifest.sh                     # image-customization: disable_manifest() (vor make clean noetig)
   bugfixes/dnsmasq-no-dnssec.sh                 # dnsmasq-full ohne DNSSEC (~460 KB weniger)
   package-fixes/add-gluon-autoupdater-hardening.sh  # Autoupdater: feindliche Manifest-Responses sofort abbrechen (seit 20.12.2026)
+  package-fixes/add-gluon-respondd-neander.sh   # Paket respondd heisst respondd-neander, sonst ersetzt "apk upgrade" es (seit 25.12.2026)
 )
 
 # Reihenfolge wie im Neanderfunk-Bau. Abhaengig sind wizard-save-lock von
@@ -50,6 +51,7 @@ POST_UPDATE=(
   bugfixes/mesh-lan-device-sections.sh          # Mesh am LAN: ein device-Abschnitt je Port, sonst Aussetzer bei jedem Netz-Reload
   bugfixes/respondd-cache.sh                    # respondd: Cache-Zeiten dort, wo respondd sie sucht
   bugfixes/dnsmasq-variant-marker.sh            # dnsmasq-full: DNS-Cache nicht abschalten (Gluon #3905)
+  package-fixes/respondd-umbenennen.sh          # alle Abhaengigkeiten auf respondd-neander (gehoert zu add-gluon-respondd-neander)
   security/batman-adv-fixes.sh                  # batman-adv: 2 Upstream-Fixes nach openwrt-25.12 (0900, 0901)
   security/mt76-rx-fixes.sh                     # mt76: Fixe 950-959 (RX-Pruefungen, mt7915-Station, MT7663-Gruppenrahmen, PN, A-MSDU), fehlen in 25.12
 )
