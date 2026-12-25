@@ -1,0 +1,33 @@
+gluon-dnsmasq: Merkmal zur gebauten dnsmasq-Variante passend schreiben
+
+gluon-dnsmasq (neu in 2026.1) schreibt "tiny" oder "default" nach
+/lib/gluon/gluon-dnsmasq-variant, die Bedingung ist vertauscht. 820-dns-config
+schaltet bei "tiny" den DNS-Cache ab. Ohne den Patch laufen deshalb die
+Geraete mit dnsmasq-full ohne Cache und uebergehen dns.cacheentries aus der
+site.conf, die kleinen Targets bekommen den vollen Cache.
+
+PKG_CONFIG_DEPENDS sorgt dafuer, dass das Paket beim Wechsel der Variante neu
+gebaut wird.
+
+Herkunft: freifunk-gluon/gluon#3905 (maurerle, 24.12.2026), unveraendert.
+
+--- a/package/gluon-dnsmasq/Makefile
++++ b/package/gluon-dnsmasq/Makefile
+@@ -2,6 +2,8 @@
+ 
+ PKG_NAME:=gluon-dnsmasq
+ 
++PKG_CONFIG_DEPENDS := CONFIG_GLUON_DNSMASQ_VARIANT_TINY
++
+ include ../gluon.mk
+ 
+ define Package/gluon-dnsmasq
+@@ -33,7 +35,7 @@
+ 	$(Gluon/Build/Install)
+ 
+ 	$(INSTALL_DIR) $(1)/lib/gluon
+-  ifneq ($(CONFIG_GLUON_DNSMASQ_VARIANT_TINY),y)
++  ifeq ($(CONFIG_GLUON_DNSMASQ_VARIANT_TINY),y)
+ 	echo 'tiny' > $(1)/lib/gluon/gluon-dnsmasq-variant
+   else
+ 	echo 'default' > $(1)/lib/gluon/gluon-dnsmasq-variant

@@ -1,17 +1,15 @@
 #!/bin/bash
 #
-# batman-adv 2024.3: vier Upstream-Fixes, die in OpenWrt routing openwrt-24.10
-# (Stand 00619bc7, 0001-0101) noch fehlen. Keine CVE; alle greifen bei einer
-# Race oder einer gescheiterten Allokation (RAM-Druck auf 64-MB-Geraeten):
-#   0102 742a0e35  tt: nur den nachgeschlagenen Eintrag aus dem Hash entfernen
-#   0103 d0ded7c5  bla: backbone lasttime nur bei geaendertem Backbone
-#   0104 9c7a6f34  bla: kein Double Free nach gescheiterter backbone_hash-Allokation
-#   0105 745e4677  kein WARN_ON bei gescheiterter orig_ifinfo-Allokation
-# Dieselben Dateien wie im Branch v2021.1.x (dort ebenfalls batman-adv 2024.3).
-# Geprueft am 04.10.2026: Tarball 2024.3 + routing 00619bc7 0001-0101 + diese
-# vier + Gluons 2002-noflood, alles fuzz 0; Kompilierprobe gegen Linux 6.6.144
-# x86_64 (installer/gluon, gcc 13.3.0), ohne Warnung, modpost ok.
-# Faellt weg, sobald openwrt-24.10 die Fixes bringt (dann scheitert der
+# batman-adv 2025.4: zwei Upstream-Fixes, die in OpenWrt routing openwrt-25.12
+# (Stand bfe1c696, 0001-0112) noch fehlen. Keine CVE:
+#   0900 742a0e35  tt: nur den nachgeschlagenen Eintrag aus dem Hash entfernen
+#   0901 d0ded7c5  bla: backbone lasttime nur bei geaendertem Backbone
+# Die beiden anderen aus dem Branch v2025.1.x (9c7a6f34, 745e4677) sind dort
+# als 0097 und 0098 enthalten.
+# Geprueft am 25.12.2026: Tarball 2025.4, alle Patches aus routing und Gluon,
+# danach diese beiden, alles mit patch -F0. Nicht kompiliert.
+# Nummern ab 0900, damit sie hinter den Upstream-Patches angewendet werden.
+# Faellt weg, sobald openwrt-25.12 die Fixes bringt (dann scheitert der
 # Paketbau laut an doppelten Hunks).
 #
 # Phase post-update. Wird aus dem Gluon-Verzeichnis heraus aufgerufen.
@@ -21,7 +19,7 @@
 SRC="$PATCH_DIR/packages/routing/batman-adv/patches"
 DST="packages/routing/batman-adv/patches"
 
-echo "batman-adv: vier Upstream-Fixes nach openwrt-24.10 (0102-0105)"
+echo "batman-adv: zwei Upstream-Fixes nach openwrt-25.12 (0900, 0901)"
 
 [ -d "$DST" ] || patch_abort "$DST gibt es nicht - passt der Pfad noch zum Baum?"
 for f in "$SRC"/*.patch; do

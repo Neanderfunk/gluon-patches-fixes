@@ -30,12 +30,12 @@ PRE_UPDATE=(
   build/disable-manifest.sh                     # image-customization: disable_manifest() (vor make clean noetig)
   bugfixes/dnsmasq-no-dnssec.sh                 # dnsmasq-full ohne DNSSEC (~460 KB weniger)
   package-fixes/add-gluon-autoupdater-hardening.sh  # Autoupdater: feindliche Manifest-Responses sofort abbrechen (seit 20.12.2026)
-  package-fixes/add-gluon-simple-tc-burst.sh   # simple-tc: Ingress-Burst mit der Rate (Backport 66d6daaf, seit 20.12.2026)
 )
 
 # Reihenfolge wie im Neanderfunk-Bau. Abhaengig sind wizard-save-lock von
 # wizard-save-only und wifi-txpower-save von outdoor-schalter.
 POST_UPDATE=(
+  security/check-openwrt-stand.sh               # prueft nur: dnsmasq-, uhttpd- und Kernel-Fixe im OpenWrt-Stand enthalten
   lowmem/limit-wireless-buffers.sh              # WLAN-Puffer nach RAM (Backport Gluon 8f38662f)
   lowmem/sysctl-no-watermark-boost-64mb.sh      # kein Watermark-Boost auf 64-MB-Geraeten
   bugfixes/sysctl-firmware-no-sysfs-fallback.sh # kein 60-s-Boot-Stillstand bei fehlender Firmware
@@ -47,14 +47,11 @@ POST_UPDATE=(
   gluon-config-mode/wifi-txpower-save.sh        # Sendeleistung aus den Erweiterten Einstellungen speichern (nach outdoor-schalter)
   lowmem/state-check-shell.sh                   # gluon-state-check als Shell statt Lua
   lowmem/tunneldigger-watchdog-shell.sh         # tunneldigger-watchdog als Shell statt Lua
-  bugfixes/wired-hop-penalty.sh                 # Kabel-Mesh: hop_penalty kommt bei batman-adv an
   bugfixes/mesh-lan-device-sections.sh          # Mesh am LAN: ein device-Abschnitt je Port, sonst Aussetzer bei jedem Netz-Reload
   bugfixes/respondd-cache.sh                    # respondd: Cache-Zeiten dort, wo respondd sie sucht
-  security/uhttpd-header-limit.sh               # uhttpd: Header-Grenze je Request (f6c2fcfa, fehlt in 24.10)
-  security/batman-adv-fixes.sh                  # batman-adv: 4 Upstream-Fixes nach openwrt-24.10 (0102-0105)
-  security/kernel-ipv6-conntrack-nhoff.sh      # Kernel: IPv6-conntrack Next-Header-Offset (CVE-2026-139281, Linux 48d522b65fb0)
-  security/mt76-rx-fixes.sh                     # mt76: Fixe 950-958 (RX-Pruefungen, mt7915-Station, MT7663-Gruppenrahmen, PN), fehlen in 24.10
-  security/dnsmasq-fixes.sh                     # dnsmasq 2.93: 36 Sicherheitsfixe aus openwrt-25.12 (001-036)
+  bugfixes/dnsmasq-variant-marker.sh            # dnsmasq-full: DNS-Cache nicht abschalten (Gluon #3905)
+  security/batman-adv-fixes.sh                  # batman-adv: 2 Upstream-Fixes nach openwrt-25.12 (0900, 0901)
+  security/mt76-rx-fixes.sh                     # mt76: Fixe 950-959 (RX-Pruefungen, mt7915-Station, MT7663-Gruppenrahmen, PN, A-MSDU), fehlen in 25.12
 )
 
 PHASE="${1:-}"

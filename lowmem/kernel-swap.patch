@@ -1,6 +1,6 @@
 Kernel: Swap wieder an auf den Targets mit 64-MB-Geraeten.
 
-Gluon 2025.1 schaltet in targets/generic config('KERNEL_SWAP', false) ab
+Gluon schaltet seit 2025.1 in targets/generic config('KERNEL_SWAP', false) ab
 (2023.2 tat das nicht). Damit laeuft zram-swap, das image-customization auf
 lowmem_64m mitgibt, ins Leere: /dev/zram0 ist da, aber ohne Swap im Kernel
 gibt es kein /proc/swaps.
@@ -31,15 +31,15 @@ den Bau mit OVERLAY_WARN_KB pruefen.
 +-- Neanderfunk: Swap fuer zram auf den 64-MB-Geraeten (generic schaltet ihn ab)
 +config('KERNEL_SWAP', true)
 +
- -- ASUS
+ config('GLUON_DNSMASQ_VARIANT_DEFAULT', false)
+ config('GLUON_DNSMASQ_VARIANT_TINY', true)
  
- device('asus-rt-ac51u', 'asus_rt-ac51u', {
 --- a/targets/ramips-mt76x8
 +++ b/targets/ramips-mt76x8
 @@ -1,3 +1,6 @@
 +-- Neanderfunk: Swap fuer zram auf den 64-MB-Geraeten (generic schaltet ihn ab)
 +config('KERNEL_SWAP', true)
 +
- -- Cudy
+ config('GLUON_DNSMASQ_VARIANT_DEFAULT', false)
+ config('GLUON_DNSMASQ_VARIANT_TINY', true)
  
- device('cudy-tr1200-v1', 'cudy_tr1200-v1', {

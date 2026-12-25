@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# mt76: zehn Fixe, die in openwrt-24.10 (mt76 eb567bc7) fehlen. Keine CVE.
+# mt76: zehn Fixe, die in openwrt-25.12 (mt76 39c960c3) fehlen. Keine CVE.
 #
 # RX-Fixe (950-952 Felix Fietkau 29.11.2026, 953 Maoyi Xie 30.11.2026, 954
 # Jiale Yao 25.09.2026):
@@ -46,10 +46,11 @@
 #                 geaenderten Zeilen sind dieselben wie im Original.
 #                 In OpenWrt main (mt76 8ff5a5a1), nicht in 24.10/25.12.
 #
-# Geprueft am 20.12.2026: 950-958 unveraendert auf eb567bc7 (Quellarchiv mit
-# OpenWrts PKG_MIRROR_HASH), hinter OpenWrts Paketpatches 100-401, mit
-# patch -F0. Am 21.12.2026 ebenso 959 hinter 100-958. Nicht kompiliert.
-# Bricht ab, sobald openwrt-24.10 mt76 anhebt: dann pruefen, welche Fixe
+# Geprueft am 25.12.2026 auf mt76 39c960c3 hinter allen 100 Paketpatches von
+# OpenWrt 28b2ec11 und Gluon v2026.1, mit patch -F0: 950-958 unveraendert,
+# 959 mit neuem Kontext (geaenderte Zeilen wie im Original). Keiner der zehn
+# ist dort schon enthalten. Nicht kompiliert.
+# Bricht ab, sobald openwrt-25.12 mt76 anhebt: dann pruefen, welche Fixe
 # enthalten sind, und das Skript anpassen oder streichen.
 #
 # Phase post-update. Wird aus dem Gluon-Verzeichnis heraus aufgerufen.
@@ -57,7 +58,7 @@
 . "$(dirname "${BASH_SOURCE[0]}")/../lib-patch.sh"
 
 SRC="$PATCH_DIR/openwrt"
-MT76_PIN=eb567bc7f9b692bbf1ddfe31dd740861c58ec85b
+MT76_PIN=39c960c3ada558b4c2e7915772483d3731573d09
 
 echo "mt76: Fixe 950-959 (RX-Pruefungen, mt7915-Station, MT7663-Gruppenrahmen, mt76x02-PN, RX-A-MSDU)"
 
