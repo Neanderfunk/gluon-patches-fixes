@@ -7,7 +7,7 @@
 # Die beiden anderen aus dem Branch v2025.1.x (9c7a6f34, 745e4677) sind dort
 # als 0097 und 0098 enthalten.
 # Geprueft am 25.12.2026: Tarball 2025.4, alle Patches aus routing und Gluon,
-# danach diese beiden, alles mit patch -F0. Nicht kompiliert.
+# danach diese beiden, alles mit patch -F0. Gebaut 26.12.2026.
 # Nummern ab 0900, damit sie hinter den Upstream-Patches angewendet werden.
 # Faellt weg, sobald openwrt-25.12 die Fixes bringt (dann scheitert der
 # Paketbau laut an doppelten Hunks).

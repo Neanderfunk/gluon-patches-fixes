@@ -49,7 +49,7 @@
 # Geprueft am 25.12.2026 auf mt76 39c960c3 hinter allen 100 Paketpatches von
 # OpenWrt 28b2ec11 und Gluon v2026.1, mit patch -F0: 950-958 unveraendert,
 # 959 mit neuem Kontext (geaenderte Zeilen wie im Original). Keiner der zehn
-# ist dort schon enthalten. Nicht kompiliert.
+# ist dort schon enthalten. Gebaut 26.12.2026.
 # Bricht ab, sobald openwrt-25.12 mt76 anhebt: dann pruefen, welche Fixe
 # enthalten sind, und das Skript anpassen oder streichen.
 #
