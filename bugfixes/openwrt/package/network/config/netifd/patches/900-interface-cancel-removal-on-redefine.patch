@@ -1,0 +1,33 @@
+From: Freifunk im Neanderland <projekt@neanderfunk.de>
+Date: Sat, 26 Dec 2026 18:00:00 +0100
+Subject: interface: cancel a pending removal when an interface is redefined
+
+A dynamic interface that loses its link is torn down and marked IFC_REMOVE.
+If the same interface is added again with add_dynamic before the teardown is
+complete, interface_change_config() finds an unchanged config and leaves
+IFC_REMOVE in place. The interface is then freed at the end of the teardown,
+although it has just been requested, and nobody adds it again.
+
+Seen with Gluon on x86 with more than one mesh port: the bridge link drops
+for a moment while the ports are added, and the wired mesh never comes up.
+
+This is the relevant part of netifd commit e2f28e5ec0a8 ("interface: defer
+interface removal to avoid use-after-free") by Felix Fietkau. Drop it once
+netifd contains that commit.
+
+--- a/interface.c
++++ b/interface.c
+@@ -1289,6 +1289,13 @@ interface_change_config(struct interface *if_old, struct interface *if_new)
+ 	struct blob_attr *old_config = if_old->config;
+ 	bool reload = false, reload_ip = false, update_prefix_delegation = false;
+ 
++	/*
++	 * The interface is being redefined: cancel a pending removal, which would
++	 * otherwise free it once the teardown is complete
++	 */
++	if (if_old->config_state == IFC_REMOVE)
++		__set_config_state(if_old, IFC_NORMAL);
++
+ #define FIELD_CHANGED_STR(field)					\
+ 		((!!if_old->field != !!if_new->field) ||		\
+ 		 (if_old->field &&					\
