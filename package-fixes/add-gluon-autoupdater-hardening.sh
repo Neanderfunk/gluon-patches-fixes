@@ -3,10 +3,11 @@
 # Legt den Paketpatch ab, den Gluon auf das Modul packages/gluon anwendet:
 #   0101  autoupdater: feindliche Manifest-Antworten sofort abbrechen statt
 #         aussitzen (ueberlange Zeile, endlose Antwort, zu viele Signaturen,
+#         mehr als 10 Minuten fuer das Manifest,
 #         Muellzeilen einmal statt je Zeile melden, Response ohne "---" als
 #         "kein Manifest" melden); Begruendung im Patchkopf
 #
-# Aktiv seit 20.12.2026 (adorfer): vorbereitet am 04.10.2026, damals bewusst
+# Aktiv seit 20.12.2026: vorbereitet am 04.10.2026, damals bewusst
 # nicht in den Builds, weil der Autoupdater die Lifeline der Flotte ist.
 # Freigegeben, nachdem neanderfunk-nodeplacer dieselben (strengeren) Grenzen
 # fuer sein Manifest monatelang im Feld ohne Fehler genutzt hat. Zuerst nur in

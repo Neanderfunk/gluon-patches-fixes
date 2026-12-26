@@ -1,7 +1,8 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Freifunk im Neanderland <projekt@neanderfunk.de>
-Date: Sun, 4 Oct 2026 13:40:00 +0200
-Subject: autoupdater: Lesen feindlicher Manifest-Responses abbrechen statt sie auszusitzen
+Date: Sat, 26 Dec 2026 22:15:00 +0100
+Subject: autoupdater: Lesen feindlicher Manifest-Responses abbrechen statt sie
+ auszusitzen
 
 Die Mirrors sprechen in den meisten Sites reines HTTP. Signaturen schuetzen
 den Inhalt eines Manifests, aber nicht den Weg dorthin: Wer auf dem Pfad
@@ -20,11 +21,21 @@ sitzt, kann einen Knoten ganz ohne Signatur beschaeftigen.
 - Nicht auswertbare Zeilen im Signaturbereich wurden einzeln geloggt
   (daemon.err, und wo eingerichtet ins Remote-Syslog). Sie werden jetzt
   gezaehlt und einmal je Lauf gemeldet.
-
 - Fehlt die Zeile "---" ganz, ist die Response kein Manifest (etwa eine
   HTML-Seite, die ein Mirror fuer unbekannte Pfade mit 200 ausliefert). Das
   meldet der Autoupdater jetzt eigens, statt "only carried 0 valid
   signatures"; wie bisher geht es mit dem naechsten Mirror weiter.
+- TIMEOUT_MSEC begrenzt nur die Pause zwischen zwei Reads. Ein Mirror, der
+  alle paar Sekunden eine Zeile schickt, hielt den Lauf damit beliebig lange
+  fest, und wegen des Locks scheiterte jeder weitere Lauf mit "another
+  instance is currently running". Der Manifest-Download hat jetzt
+  insgesamt 10 Minuten (MANIFEST_DEADLINE_MSEC). Der Image-Download hat keine
+  Frist: Ein grosses Image darf ueber einen langsamen Link lange dauern.
+- Der erste Fehler einer Uebertragung bleibt stehen. Laeuft die Frist im
+  selben uloop-Durchlauf ab, in dem auch eof_cb() faellig ist, setzte
+  eof_cb() den Fehler sonst wieder auf 0.
+- Das Array fuer die Signaturpruefung hat die feste Groesse MAX_SIGNATURES
+  statt einer Laenge aus dem Manifest.
 
 Dieselben Grenzen (strenger) nutzt neanderfunk-nodeplacer seit Monaten
 stuendlich auf allen 2025.1-Knoten fuer sein Manifest, ohne bekannten
@@ -40,20 +51,25 @@ TLS (35f5cef) haelt einen Angreifer auf dem Pfad fern, nicht aber einen
 kompromittierten Mirror, und aendert am Parser nichts; Sites fuehren
 weiterhin http://-Mirrors.
 
+Zum Vergleich: freifunk-gluon/packages#292 (offen, Stand 26.12.2026) setzt
+dieselbe Grenze fuer Signaturen und dieselbe Frist. Unterschied: Dort fuehren 16
+nicht auswertbare Zeilen im Signaturbereich zur Ablehnung, hier werden sie
+nur gezaehlt, weil MAX_MANIFEST_BYTES sie schon begrenzt.
+
 Signed-off-by: Freifunk im Neanderland <projekt@neanderfunk.de>
 ---
- admin/autoupdater/src/autoupdater.c | 39 +++++++++++++++++++++++++++--
- admin/autoupdater/src/manifest.c    | 26 +++++++++++--------
- admin/autoupdater/src/manifest.h    |  9 ++++++-
- admin/autoupdater/src/uclient.c     | 11 ++++++++
- admin/autoupdater/src/uclient.h     |  1 +
- 5 files changed, 73 insertions(+), 13 deletions(-)
+ admin/autoupdater/src/autoupdater.c | 51 +++++++++++++++++++++++++----
+ admin/autoupdater/src/manifest.c    | 26 +++++++++------
+ admin/autoupdater/src/manifest.h    |  9 ++++-
+ admin/autoupdater/src/uclient.c     | 41 +++++++++++++++++++++--
+ admin/autoupdater/src/uclient.h     |  3 +-
+ 5 files changed, 110 insertions(+), 20 deletions(-)
 
 diff --git a/admin/autoupdater/src/autoupdater.c b/admin/autoupdater/src/autoupdater.c
-index 2d630a9..d90e50b 100644
+index 2d630a9..9d63f11 100644
 --- a/admin/autoupdater/src/autoupdater.c
 +++ b/admin/autoupdater/src/autoupdater.c
-@@ -30,6 +30,10 @@
+@@ -30,6 +30,12 @@
  
  
  #define MAX_LINE_LENGTH 512
@@ -61,10 +77,12 @@ index 2d630a9..d90e50b 100644
 + * Manifeste bleiben weit darunter (einige hundert KiB, selbst mit den alten
 + * Zeilenformaten fuer jedes Modell); das stoppt nur endlose oder aufgefuellte Responses. */
 +#define MAX_MANIFEST_BYTES (1024 * 1024)
++/* Obergrenze fuer die Dauer des ganzen Manifest-Downloads (10 Minuten) */
++#define MANIFEST_DEADLINE_MSEC 600000
  #define STRINGIFY(str) #str
  
  static const char *const download_d_dir = "/usr/lib/autoupdater/download.d";
-@@ -45,6 +49,8 @@ struct recv_manifest_ctx {
+@@ -45,6 +51,8 @@ struct recv_manifest_ctx {
  	struct manifest m;
  	char buf[MAX_LINE_LENGTH + 1];
  	char *ptr;
@@ -73,11 +91,12 @@ index 2d630a9..d90e50b 100644
  };
  
  struct recv_image_ctx {
-@@ -193,16 +199,29 @@ static void recv_manifest_cb(struct uclient *cl) {
+@@ -193,16 +201,30 @@ static void recv_manifest_cb(struct uclient *cl) {
  	char *newline;
  	int len;
  
-+	if (ctx->rejected)
++	/* Nach einem Fehler, auch einem aus header_done_cb(), nichts mehr auswerten */
++	if (ctx->rejected || uclient_data(cl)->err_code)
 +		return;
 +
  	while (true) {
@@ -105,7 +124,7 @@ index 2d630a9..d90e50b 100644
  		char *line = ctx->buf;
  		while (true) {
  			newline = strchr(line, '\n');
-@@ -210,7 +229,12 @@ static void recv_manifest_cb(struct uclient *cl) {
+@@ -210,7 +232,12 @@ static void recv_manifest_cb(struct uclient *cl) {
  				break;
  			*newline = '\0';
  
@@ -119,10 +138,12 @@ index 2d630a9..d90e50b 100644
  			line = newline + 1;
  		}
  
-@@ -291,12 +315,23 @@ static bool autoupdate(const char *mirror, struct settings *s, int lock_fd) {
+@@ -290,18 +317,30 @@ static bool autoupdate(const char *mirror, struct settings *s, int lock_fd) {
+ 
  	/* Download manifest */
  	ecdsa_sha256_init(&m->hash_ctx);
- 	int err_code = get_url(manifest_url, recv_manifest_cb, &manifest_ctx, -1, s->old_version);
+-	int err_code = get_url(manifest_url, recv_manifest_cb, &manifest_ctx, -1, s->old_version);
++	int err_code = get_url(manifest_url, recv_manifest_cb, &manifest_ctx, -1, MANIFEST_DEADLINE_MSEC, s->old_version);
 +	if (m->garbage_signatures)
 +		fprintf(stderr, "autoupdater: warning: %zu unparsable line(s) in signature area\n", m->garbage_signatures);
  	if (err_code != 0) {
@@ -143,6 +164,22 @@ index 2d630a9..d90e50b 100644
  	/* Check manifest signatures */
  	{
  		ecc_int256_t hash;
+ 		ecdsa_sha256_final(&m->hash_ctx, hash.p);
+-		ecdsa_verify_context_t ctxs[m->n_signatures];
++		/* parse_line() nimmt hoechstens MAX_SIGNATURES Signaturen an */
++		ecdsa_verify_context_t ctxs[MAX_SIGNATURES];
+ 		for (size_t i = 0; i < m->n_signatures; i++)
+ 			ecdsa_verify_prepare_legacy(&ctxs[i], &hash, m->signatures[i]);
+ 
+@@ -357,7 +396,7 @@ static bool autoupdate(const char *mirror, struct settings *s, int lock_fd) {
+ 		char image_url[strlen(mirror) + strlen(m->image_filename) + 2];
+ 		sprintf(image_url, "%s/%s", mirror, m->image_filename);
+ 		ecdsa_sha256_init(&image_ctx.hash_ctx);
+-		int err_code = get_url(image_url, &recv_image_cb, &image_ctx, m->imagesize, s->old_version);
++		int err_code = get_url(image_url, &recv_image_cb, &image_ctx, m->imagesize, 0, s->old_version);
+ 		puts("");
+ 		if (err_code != 0) {
+ 			fprintf(stderr, "autoupdater: warning: error downloading image: %s\n", uclient_get_errmsg(err_code));
 diff --git a/admin/autoupdater/src/manifest.c b/admin/autoupdater/src/manifest.c
 index 7b721f9..300ff06 100644
 --- a/admin/autoupdater/src/manifest.c
@@ -253,30 +290,53 @@ index 0322265..fcac106 100644
 +/* Gibt false zurueck, wenn das Manifest abgelehnt werden muss (zu viele Signaturen). */
 +bool parse_line(char *line, struct manifest *m, const char *branch, const char *image_name);
 diff --git a/admin/autoupdater/src/uclient.c b/admin/autoupdater/src/uclient.c
-index 2ddfae9..2194144 100644
+index 2ddfae9..72ec05a 100644
 --- a/admin/autoupdater/src/uclient.c
 +++ b/admin/autoupdater/src/uclient.c
-@@ -22,6 +22,7 @@ enum uclient_own_error_code {
+@@ -22,6 +22,8 @@ enum uclient_own_error_code {
  	UCLIENT_ERROR_TOO_MANY_REDIRECTS,
  	UCLIENT_ERROR_CONNECTION_RESET_PREMATURELY,
  	UCLIENT_ERROR_SIZE_MISMATCH,
 +	UCLIENT_ERROR_REJECTED,
++	UCLIENT_ERROR_DEADLINE,
  	UCLIENT_ERROR_STATUS_CODE = 1024,
  	UCLIENT_ERROR_INTERRUPTED = 2048,
  };
-@@ -59,6 +60,8 @@ const char *uclient_get_errmsg(int code) {
+@@ -59,6 +61,10 @@ const char *uclient_get_errmsg(int code) {
  		return "Connection reset prematurely";
  	case UCLIENT_ERROR_SIZE_MISMATCH:
  		return "Incorrect file size";
 +	case UCLIENT_ERROR_REJECTED:
 +		return "Response rejected by the receiver";
++	case UCLIENT_ERROR_DEADLINE:
++		return "Download took too long";
  	default:
  		return "Unknown error";
  	}
-@@ -78,6 +81,14 @@ static void request_done(struct uclient *cl, int err_code) {
+@@ -73,11 +79,33 @@ int uclient_interrupted_signal(int code) {
+ 
+ 
+ static void request_done(struct uclient *cl, int err_code) {
+-	uclient_data(cl)->err_code = err_code;
++	/* Der erste Fehler zaehlt: uloop arbeitet auch nach uloop_end() noch alle
++	 * faelligen Timer ab, ein spaeteres eof_cb() setzte ihn sonst auf 0 zurueck */
++	if (!uclient_data(cl)->err_code)
++		uclient_data(cl)->err_code = err_code;
+ 	uloop_end();
  }
  
  
++struct deadline {
++	struct uloop_timeout timeout;
++	struct uclient *cl;
++};
++
++static void deadline_cb(struct uloop_timeout *timeout) {
++	struct deadline *dl = container_of(timeout, struct deadline, timeout);
++	request_done(dl->cl, UCLIENT_ERROR_DEADLINE);
++}
++
++
 +/* Uebertragung sofort beenden: Der Empfaenger hat entschieden, die Response
 + * nicht anzunehmen. Ohne das wird eine Response, die der Parser aufgegeben hat,
 + * weiter gelesen, bis der Server die Verbindung schliesst oder TIMEOUT_MSEC ablaeuft. */
@@ -288,15 +348,49 @@ index 2ddfae9..2194144 100644
  static void header_done_cb(struct uclient *cl) {
  	const struct blobmsg_policy policy = {
  		.name = "content-length",
+@@ -150,8 +178,11 @@ ssize_t uclient_read_account(struct uclient *cl, char *buf, int len) {
+ }
+ 
+ 
+-int get_url(const char *url, void (*read_cb)(struct uclient *cl), void *cb_data, ssize_t len, const char *firmware_version) {
++/* deadline_msec > 0 begrenzt die Dauer der ganzen Uebertragung. TIMEOUT_MSEC
++ * begrenzt nur die Pause zwischen zwei Reads. */
++int get_url(const char *url, void (*read_cb)(struct uclient *cl), void *cb_data, ssize_t len, int deadline_msec, const char *firmware_version) {
+ 	struct uclient_data d = { .custom = cb_data, .length = len };
++	struct deadline dl = { .timeout.cb = deadline_cb };
+ 	struct uclient_cb cb = {
+ 		.header_done = header_done_cb,
+ 		.data_read = read_cb,
+@@ -201,6 +232,11 @@ int get_url(const char *url, void (*read_cb)(struct uclient *cl), void *cb_data,
+ 	if (uclient_request(cl))
+ 		goto err;
+ 
++	if (deadline_msec > 0) {
++		dl.cl = cl;
++		uloop_timeout_set(&dl.timeout, deadline_msec);
++	}
++
+ 	ret = uloop_run();
+ 	if (ret) {
+ 		/* uloop_run() returns a signal number when interrupted */
+@@ -216,6 +252,7 @@ int get_url(const char *url, void (*read_cb)(struct uclient *cl), void *cb_data,
+ 	ret = d.err_code;
+ 
+ err:
++	uloop_timeout_cancel(&dl.timeout);
+ 	if (cl) {
+ 		uclient_disconnect(cl);
+ 		uclient_free(cl);
 diff --git a/admin/autoupdater/src/uclient.h b/admin/autoupdater/src/uclient.h
-index c1599bc..630181e 100644
+index c1599bc..56433c3 100644
 --- a/admin/autoupdater/src/uclient.h
 +++ b/admin/autoupdater/src/uclient.h
-@@ -31,3 +31,4 @@ ssize_t uclient_read_account(struct uclient *cl, char *buf, int len);
- int get_url(const char *url, void (*read_cb)(struct uclient *cl), void *cb_data, ssize_t len, const char *firmware_version);
+@@ -28,6 +28,7 @@ inline void * uclient_get_custom(struct uclient *cl) {
+ 
+ ssize_t uclient_read_account(struct uclient *cl, char *buf, int len);
+ 
+-int get_url(const char *url, void (*read_cb)(struct uclient *cl), void *cb_data, ssize_t len, const char *firmware_version);
++int get_url(const char *url, void (*read_cb)(struct uclient *cl), void *cb_data, ssize_t len, int deadline_msec, const char *firmware_version);
  const char *uclient_get_errmsg(int code);
  int uclient_interrupted_signal(int code);
 +void uclient_reject(struct uclient *cl);
--- 
-2.53.0
-
