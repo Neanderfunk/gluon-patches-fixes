@@ -51,7 +51,7 @@ POST_UPDATE=(
   bugfixes/mesh-lan-device-sections.sh          # Mesh am LAN: ein device-Abschnitt je Port, sonst Aussetzer bei jedem Netz-Reload
   bugfixes/respondd-cache.sh                    # respondd: Cache-Zeiten dort, wo respondd sie sucht
   bugfixes/dnsmasq-variant-marker.sh            # dnsmasq-full: DNS-Cache nicht abschalten (Gluon #3905)
-  bugfixes/wifi-country-wait.sh                 # WLAN: nach dem Setzen der Laenderkennung 1 s warten, sonst zu wenig Sendeleistung (seit 26.12.2026)
+  bugfixes/wifi-country-wait.sh                 # WLAN: Laenderkennung vor dem Start der Interfaces setzen, sonst zu wenig Sendeleistung (seit 26.12.2026)
   package-fixes/respondd-umbenennen.sh          # alle Abhaengigkeiten auf respondd-neander (gehoert zu add-gluon-respondd-neander)
   security/batman-adv-fixes.sh                  # batman-adv: 2 Upstream-Fixes nach openwrt-25.12 (0900, 0901)
   security/mt76-rx-fixes.sh                     # mt76: Fixe 950-959 (RX-Pruefungen, mt7915-Station, MT7663-Gruppenrahmen, PN, A-MSDU), fehlen in 25.12

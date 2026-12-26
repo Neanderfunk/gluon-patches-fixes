@@ -1,35 +1,48 @@
-wifi-scripts: nach dem Setzen der Laenderkennung eine Sekunde warten
+wifi-scripts: Laenderkennung wieder vor dem Start der Interfaces setzen
 
-"iw reg set" kehrt zurueck, bevor der Kernel die Laenderkennung angewendet hat.
-Das alte mac80211.sh (Shell, bis OpenWrt 24.10) wartete danach eine Sekunde und
-setzte die Kennung nur, wenn sie noch nicht galt. Die Fassung in ucode
-(OpenWrt 25.12, am 26.12.2026 auch main) macht beides nicht. Interfaces koennen
-dadurch mit der Grenze der weltweiten Regdomain (2.4 GHz: 20 dBm) starten, und
-mac80211 rechnet die Sendeleistung danach nicht von selbst neu.
+mac80211.sh soll die Laenderkennung mit "iw reg set" setzen, bevor Interfaces
+starten. In der Fassung in ucode (OpenWrt 25.12) passiert das nie: validate()
+benennt "country" in "country_code" um und loescht "country", setup_phy() fragt
+danach trotzdem nach config.country. Die Kennung kommt dadurch erst mit hostapd
+oder wpa_supplicant. Radios koennen mit der Grenze der weltweiten Regdomain
+starten (2.4 GHz: 20 dBm), und mac80211 rechnet die Sendeleistung danach nicht
+von selbst neu.
+
+OpenWrt main hat die Abfrage seit dem 16.07.2026 berichtigt (56d466a75d,
+"wifi-scripts: use country_code for iw reg set in setup_phy"), openwrt-25.12 am
+26.12.2026 noch nicht. Dieser Patch enthaelt das und dazu, was das alte
+mac80211.sh (Shell, bis 24.10) ausserdem tat: nur setzen, wenn die Kennung noch
+nicht gilt, und danach eine Sekunde warten. "iw reg set" kehrt zurueck, bevor
+der Kernel die Kennung angewendet hat.
 
 Gemessen am 26.12.2026 am Genexis EX400 (mt7603, country TW): nach dem Start
-20 dBm bei einer Kanalgrenze von 21 dBm, unter 2025.1 waren es 21. Ein
-erzwungenes Neuberechnen (Sendeleistung kurz fest, dann wieder auto) brachte
-21 dBm. Ob das Warten den Start heilt, ist am Geraet noch zu messen.
+20 dBm bei einer Kanalgrenze von 21 dBm, unter 2025.1 waren es 21. "wifi down"
+und "wifi up" fuer dieses Radio brachten 21 dBm. Eine erste Fassung dieses
+Patches wartete nur, liess aber die falsche Abfrage stehen und blieb deshalb
+wirkungslos.
 
-Der Patch stellt das alte Verhalten wieder her. Entfaellt, sobald OpenWrt
-selbst wartet oder mac80211 nach einem Wechsel der Regdomain neu rechnet.
+Uebernimmt openwrt-25.12 den Commit 56d466a75d, schlaegt dieser Patch fehl. Dann
+nur noch die Pruefung und das Warten uebernehmen.
 
-Herkunft: Freifunk im Neanderland <projekt@neanderfunk.de>, eigener Fix.
+Herkunft: Freifunk im Neanderland <projekt@neanderfunk.de>, Abfrage nach
+OpenWrt 56d466a75d (Felix Fietkau).
 
 --- a/openwrt/package/network/config/wifi-scripts/files-ucode/lib/netifd/wireless/mac80211.sh
 +++ b/openwrt/package/network/config/wifi-scripts/files-ucode/lib/netifd/wireless/mac80211.sh
-@@ -70,9 +70,13 @@
+@@ -70,9 +70,14 @@
  	config.channel = +config.channel;
  	config.frequency = get_channel_frequency(config.band, config.channel);
  
 -	if (config.country) {
+-		log(`Setting country code to ${config.country}`);
+-		system(`iw reg set ${config.country}`);
++	// validate() has renamed country to country_code.
 +	// iw returns before the kernel has applied the new regulatory domain.
 +	// Wait as mac80211.sh did before the move to ucode, otherwise interfaces
 +	// come up with the old power limit and keep it.
-+	if (config.country && system(`iw reg get | grep -q '^country ${config.country}:'`)) {
- 		log(`Setting country code to ${config.country}`);
- 		system(`iw reg set ${config.country}`);
++	if (config.country_code && system(`iw reg get | grep -q '^country ${config.country_code}:'`)) {
++		log(`Setting country code to ${config.country_code}`);
++		system(`iw reg set ${config.country_code}`);
 +		sleep(1000);
  	}
  

@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# wifi-scripts: nach dem Setzen der Laenderkennung eine Sekunde warten, wie
+# wifi-scripts: Laenderkennung vor dem Start der Interfaces setzen und warten, wie
 # OpenWrt es bis 24.10 tat. Sonst starten Radios mit der Sendeleistung der
 # weltweiten Regdomain und behalten sie. Begruendung im Kopf des Patches.
 #
@@ -8,8 +8,8 @@
 
 . "$(dirname "${BASH_SOURCE[0]}")/../lib-patch.sh"
 
-echo "wifi-scripts: nach dem Setzen der Laenderkennung warten"
+echo "wifi-scripts: Laenderkennung vor dem Start der Interfaces setzen"
 
 apply_patch "$PATCH_DIR/wifi-country-wait.patch" \
   "openwrt/package/network/config/wifi-scripts/files-ucode/lib/netifd/wireless/mac80211.sh" \
-  'sleep(1000);'
+  'if (config.country_code &&'
