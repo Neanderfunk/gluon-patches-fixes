@@ -1,0 +1,32 @@
+Kernel: zsmalloc mit Ketten von hoechstens 4 statt 8 Seiten.
+
+zram legt seine komprimierten Seiten in zsmalloc ab. Jede belegte
+Groessenklasse haelt dort mindestens eine Kette von bis zu
+CONFIG_ZSMALLOC_CHAIN_SIZE Seiten. Auf Geraeten mit 64 MB liegen im Betrieb nur
+1 bis 3 MB im zram, verteilt auf fast alle Klassen. Die meisten Ketten sind
+dann angebrochen.
+
+Gemessen am TL-WR1043ND v2 (26.12.2026, Kernel 6.12.122, 8 Seiten):
+  2668 KiB ausgelagert, komprimiert 715 KiB, belegt 2500 KiB
+  1528 KiB ausgelagert, komprimiert 390 KiB, belegt 2100 KiB (also ein Verlust)
+
+Vergleich auf dem PC (x86-64, QEMU, gleiche Mengen, kuenstliche Seiten):
+  Menge      8 Seiten   4 Seiten
+  1528 KiB   1656 KiB    776 KiB
+  2668 KiB   1932 KiB   1148 KiB
+  26 MiB     8376 KiB   7900 KiB
+
+Bis Linux 6.2 waren hoechstens 4 Seiten fest eingebaut, 4 ist auch die
+kleinste erlaubte Einstellung.
+
+Signed-off-by: Freifunk im Neanderland <projekt@neanderfunk.de>
+---
+--- a/target/linux/generic/config-6.12
++++ b/target/linux/generic/config-6.12
+@@ -7813,5 +7813,5 @@
+ # CONFIG_ZRAM_MULTI_COMP is not set
+ # CONFIG_ZRAM_TRACK_ENTRY_ACTIME is not set
+ # CONFIG_ZSMALLOC is not set
+-CONFIG_ZSMALLOC_CHAIN_SIZE=8
++CONFIG_ZSMALLOC_CHAIN_SIZE=4
+ # CONFIG_ZSWAP is not set

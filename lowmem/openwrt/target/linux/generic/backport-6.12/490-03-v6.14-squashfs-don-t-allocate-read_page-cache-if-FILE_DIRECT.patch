@@ -1,0 +1,57 @@
+From f5cc08737507f227e5e7e2df52d26ed1f0a7e315 Mon Sep 17 00:00:00 2001
+From: Phillip Lougher <phillip@squashfs.org.uk>
+Date: Sun, 29 Dec 2024 23:37:50 +0000
+Subject: [PATCH] squashfs: don't allocate read_page cache if
+ SQUASHFS_FILE_DIRECT configured
+
+If Squashfs has been configured to directly read datablocks into the page
+cache (SQUASHFS_FILE_DIRECT), then the read_page cache is unnecessary.
+
+This improvement is due to the following two commits, which added the
+ability to read datablocks into the page cache when pages were missing,
+enabling the fallback which used an intermediate buffer to be removed.
+
+commit f268eedddf359 ("squashfs: extend "page actor" to handle missing pages")
+commit 1bb1a07afad97 ("squashfs: don't use intermediate buffer if pages missing")
+
+This reduces the amount of memory used when mounting a filesystem by
+block_size * maximum number of threads.
+
+Link: https://lkml.kernel.org/r/20241229233752.54481-3-phillip@squashfs.org.uk
+Signed-off-by: Phillip Lougher <phillip@squashfs.org.uk>
+Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
+---
+ fs/squashfs/squashfs.h | 6 ++++++
+ fs/squashfs/super.c    | 2 +-
+ 2 files changed, 7 insertions(+), 1 deletion(-)
+
+diff --git a/fs/squashfs/squashfs.h b/fs/squashfs/squashfs.h
+index 5a756e6790b5b7..2c45b9b938e9a1 100644
+--- a/fs/squashfs/squashfs.h
++++ b/fs/squashfs/squashfs.h
+@@ -14,6 +14,12 @@
+ 
+ #define WARNING(s, args...)	pr_warn("SQUASHFS: "s, ## args)
+ 
++#ifdef CONFIG_SQUASHFS_FILE_CACHE
++#define SQUASHFS_READ_PAGES msblk->max_thread_num
++#else
++#define SQUASHFS_READ_PAGES 0
++#endif
++
+ /* block.c */
+ extern int squashfs_read_data(struct super_block *, u64, int, u64 *,
+ 				struct squashfs_page_actor *);
+diff --git a/fs/squashfs/super.c b/fs/squashfs/super.c
+index fedae8dbc5de50..67c55fe32ce88d 100644
+--- a/fs/squashfs/super.c
++++ b/fs/squashfs/super.c
+@@ -323,7 +323,7 @@ static int squashfs_fill_super(struct super_block *sb, struct fs_context *fc)
+ 
+ 	/* Allocate read_page block */
+ 	msblk->read_page = squashfs_cache_init("data",
+-		msblk->max_thread_num, msblk->block_size);
++		SQUASHFS_READ_PAGES, msblk->block_size);
+ 	if (IS_ERR(msblk->read_page)) {
+ 		errorf(fc, "Failed to allocate read_page block");
+ 		err = PTR_ERR(msblk->read_page);

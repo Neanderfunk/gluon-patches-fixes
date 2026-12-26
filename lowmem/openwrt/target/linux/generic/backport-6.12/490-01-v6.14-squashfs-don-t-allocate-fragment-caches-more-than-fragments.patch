@@ -1,0 +1,34 @@
+From 78188dd1d24b9d4cd78431feaa13120cfa37ca6a Mon Sep 17 00:00:00 2001
+From: pangliyuan <pangliyuan1@huawei.com>
+Date: Tue, 10 Dec 2024 17:08:42 +0800
+Subject: [PATCH] Squashfs: don't allocate fragment caches more than fragments
+
+Sometimes the actual number of fragments in image is between
+0 and SQUASHFS_CACHED_FRAGMENTS, which cause additional
+fragment caches to be allocated.
+
+Sets the number of fragment caches to the minimum of fragments
+and SQUASHFS_CACHED_FRAGMENTS.
+
+Link: https://lkml.kernel.org/r/20241210090842.160853-1-pangliyuan1@huawei.com
+Signed-off-by: pangliyuan <pangliyuan1@huawei.com>
+Reviewed-by: Phillip Lougher <phillip@squashfs.org.uk>
+Cc: <wangfangpeng1@huawei.com>
+Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
+---
+ fs/squashfs/super.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/fs/squashfs/super.c b/fs/squashfs/super.c
+index 22e812808e5cf9..269c6d61bc297f 100644
+--- a/fs/squashfs/super.c
++++ b/fs/squashfs/super.c
+@@ -405,7 +405,7 @@ static int squashfs_fill_super(struct super_block *sb, struct fs_context *fc)
+ 		goto check_directory_table;
+ 
+ 	msblk->fragment_cache = squashfs_cache_init("fragment",
+-		SQUASHFS_CACHED_FRAGMENTS, msblk->block_size);
++		min(SQUASHFS_CACHED_FRAGMENTS, fragments), msblk->block_size);
+ 	if (msblk->fragment_cache == NULL) {
+ 		err = -ENOMEM;
+ 		goto failed_mount;
