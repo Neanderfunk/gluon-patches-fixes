@@ -33,8 +33,8 @@ PRE_UPDATE=(
   package-fixes/add-gluon-respondd-neander.sh   # Paket respondd heisst respondd-neander, sonst ersetzt "apk upgrade" es (seit 25.12.2026)
 )
 
-# Reihenfolge wie im Neanderfunk-Bau. Abhaengig sind wizard-save-lock von
-# wizard-save-only und wifi-txpower-save von outdoor-schalter.
+# Reihenfolge wie im Neanderfunk-Bau. Abhaengig ist wizard-save-lock von
+# wizard-save-only.
 POST_UPDATE=(
   security/check-openwrt-stand.sh               # prueft nur: dnsmasq-, uhttpd- und Kernel-Fixe im OpenWrt-Stand enthalten
   lowmem/limit-wireless-buffers.sh              # WLAN-Puffer nach RAM (Backport Gluon 8f38662f)
@@ -47,12 +47,10 @@ POST_UPDATE=(
   gluon-config-mode/wizard-save-only.sh         # Wizard: Speichern ohne Neustart
   gluon-config-mode/wizard-save-lock.sh         # Wizard: nur ein Speichern gleichzeitig (nach save-only)
   gluon-config-mode/outdoor-schalter.sh         # Outdoor-Schalter unabhaengig von preserve_channels
-  gluon-config-mode/wifi-txpower-save.sh        # Sendeleistung aus den Erweiterten Einstellungen speichern (nach outdoor-schalter)
   lowmem/state-check-shell.sh                   # gluon-state-check als Shell statt Lua
   lowmem/tunneldigger-watchdog-shell.sh         # tunneldigger-watchdog als Shell statt Lua
   bugfixes/mesh-lan-device-sections.sh          # Mesh am LAN: ein device-Abschnitt je Port, sonst Aussetzer bei jedem Netz-Reload
   bugfixes/respondd-cache.sh                    # respondd: Cache-Zeiten dort, wo respondd sie sucht
-  bugfixes/dnsmasq-variant-marker.sh            # dnsmasq-full: DNS-Cache nicht abschalten (Gluon #3905)
   bugfixes/wifi-country-wait.sh                 # WLAN: Laenderkennung vor dem Start der Interfaces setzen, sonst zu wenig Sendeleistung (seit 26.12.2026)
   bugfixes/netifd-dynamic-readd.sh              # netifd: neu angemeldetes Mesh-Interface nicht loeschen, sonst x86 ohne Kabel-Mesh (seit 26.12.2026)
   package-fixes/respondd-umbenennen.sh          # alle Abhaengigkeiten auf respondd-neander (gehoert zu add-gluon-respondd-neander)

@@ -10,9 +10,9 @@ wendet alle in der richtigen Reihenfolge an.*
 Korrekturen am Systemverhalten, unabhängig vom Gerät. Nichts davon hängt an
 den Paketen oder der Site-Konfiguration von Neanderfunk.
 
-**Stand 26.12.2026:** Alle Skripte laufen auf Gluon `ee18aeb7` (v2026.1 plus
-OpenWrt v25.12.7) durch, alle 26 Targets von Neanderfunk bauen damit. Auf
-Geräten getestet ist dieser Branch noch nicht.
+**Stand 27.12.2026:** Alle Skripte laufen auf Gluon v2026.1.x `791f377a` plus
+OpenWrt v25.12.7 durch. Alle 26 Targets von Neanderfunk bauen mit diesem Branch
+(Stand 25.12.2026), seit dem 26.12.2026 läuft er auf Testgeräten.
 
 Die Branches folgen Gluon: dieser Branch `v2026.1.x` passt zu Gluon v2026.1.x
 (OpenWrt 25.12, Kernel 6.12); `v2025.1.x` zu Gluon v2025.1.x (OpenWrt 24.10,
@@ -63,12 +63,10 @@ machen weiter. Scheitert einer, brechen sie mit Fehler ab.
 | `gluon-config-mode/wizard-save-only.sh` | post-update | Wizard mit „Speichern“ ohne Neustart, Warnung beim Verlassen | |
 | `gluon-config-mode/wizard-save-lock.sh` | post-update | nur ein „Speichern & Neustarten“ gleichzeitig | |
 | `gluon-config-mode/outdoor-schalter.sh` | post-update | Outdoor-Schalter unabhängig von `preserve_channels` | |
-| `gluon-config-mode/wifi-txpower-save.sh` | post-update | Sendeleistung aus den Erweiterten Einstellungen kommt wirklich in `/etc/config/wireless` (`uci:save('wireless')` vor `gluon-reconfigure`, committet von 998-commit) | Fehler aus Gluon 2025.1: dort wird nur noch gluon committet; upstream noch offen, Vorschlag in freifunk-gluon/gluon#3904 (24.12.2026, dort mit `uci:commit`); am WDR3600 nachgestellt und mit Patch validiert |
 | `lowmem/state-check-shell.sh` | post-update | gluon-state-check als Shell statt Lua | |
 | `lowmem/tunneldigger-watchdog-shell.sh` | post-update | tunneldigger-watchdog als Shell statt Lua; seit 2025.1 im Paket `ff-mesh-vpn-tunneldigger` der community-packages | |
 | `bugfixes/mesh-lan-device-sections.sh` | post-update | Mesh am LAN mit mehreren Ports: `isolate` kommt in den vorhandenen device-Abschnitt des Ports statt in einen zweiten. Sonst fallen die LAN-Ports bei jedem Netz-Reload kurz aus der Bridge und verlieren die MAC aus `board.json` | eigener Fix (23.12.2026), gefunden am Mercusys MR80X v2; Gluon main und v2025.1.x sind am 23.12.2026 unverändert betroffen |
 | `bugfixes/respondd-cache.sh` | post-update | respondd: Die Dateien mit den Cache-Zeiten liegen in Gluon in `/lib/gluon/respondd`, gesucht werden sie in `/usr/lib/respondd`. Der Cache greift deshalb nicht, jede Anfrage rechnet alles neu. Der Patch legt sie um: `nodeinfo` 60 s (Gluon: 300 s), `statistics` 2 s (Gluon: 5 s, damit zeigte die Statusseite bei jeder zweiten Abfrage leere Datenraten), `neighbours` 10 s | Fehler seit Gluon 5e086da6 (08.03.2018), in main noch offen (Stand 22.12.2026). respondd aus gluon-packages 5542558 für x86_64 (musl) übersetzt und mit einem Zählmodul gemessen: 200 Abfragen hintereinander lösen eine Auswertung aus statt 200, Abstand der Werte bei Abfrage alle 3 s konstant 3 s. Kein Gerätetest |
-| `bugfixes/dnsmasq-variant-marker.sh` | post-update | `gluon-dnsmasq` (neu in 2026.1) schreibt das Merkmal für die dnsmasq-Variante vertauscht. Ohne den Patch laufen die Geräte mit dnsmasq-full ohne DNS-Cache und übergehen `dns.cacheentries` | unveränderter Patch aus freifunk-gluon/gluon#3905 (24.12.2026, noch offen); entfällt, sobald Gluon ihn hat |
 | `bugfixes/wifi-country-wait.sh` | post-update | WLAN-Skript von OpenWrt (`mac80211.sh`, seit 25.12 in ucode): Länderkennung wieder vor dem Start der Interfaces setzen. Das Skript fragt nach `country`, das heißt dort aber schon `country_code`, `iw reg set` lief deshalb nie. Dazu wie bis 24.10 nur setzen, wenn die Kennung noch nicht gilt, und danach eine Sekunde warten. Sonst können Radios mit der Grenze der weltweiten Regdomain starten (2.4 GHz: 20 dBm) und dabei bleiben, und auf Kanal 13 startet das Mesh gar nicht (am D-Link M60 gemessen) | Abfrage nach OpenWrt 56d466a75d (main seit 16.07.2026, in openwrt-25.12 am 26.12.2026 noch nicht), Rest eigener Fix. Gefunden am Genexis EX400 (20 statt 21 dBm). Am EX400 geprüft: nach dem Neustart von selbst 21 dBm. Die Fassung in 7e1c47f3 war wirkungslos |
 | `bugfixes/netifd-dynamic-readd.sh` | post-update | netifd: ein dynamisches Interface, das während seines Abbaus neu angemeldet wird, nicht löschen. Sonst fehlt auf x86-Knoten mit mehreren Mesh-Karten nach den meisten Starts das Mesh über Kabel, unter 2025.1 ebenso | Teil von netifd e2f28e5ec0a8 (02.07.2026), fehlt in openwrt-24.10 und openwrt-25.12. In einer x86-VM mit drei Mesh-Karten geprüft: 10 von 10 Starts in Ordnung, ohne Patch 2 von 10. Auf echter Hardware noch nicht geprüft |
 | `security/check-openwrt-stand.sh` | post-update | patcht nichts: bricht ab, wenn der OpenWrt-Stand die Sicherheitsfixe für dnsmasq (bis 036), uhttpd (f6c2fcfa) und den IPv6-conntrack (Kernel ab 6.12.119) nicht enthält. Gluon v2026.1 selbst reicht dafür nicht, der dnsmasq-Satz ist dort unvollständig | OpenWrt v25.12.7 (`28b2ec11`) erfüllt alle drei |
@@ -80,7 +78,6 @@ machen weiter. Scheitert einer, brechen sie mit Fehler ab.
 ## Abhängigkeiten
 
 * `gluon-config-mode/wizard-save-lock.sh` setzt `wizard-save-only.sh` voraus.
-* `gluon-config-mode/wifi-txpower-save.sh` setzt `outdoor-schalter.sh` voraus (gleiche Datei).
 * pre-update-Skripte wirken nur, wenn danach `make update` läuft.
 * `lowmem/tunneldigger-watchdog-shell.sh` braucht die
   [community-packages](https://github.com/freifunk-gluon/community-packages)
@@ -100,6 +97,8 @@ v25.12.7 die Änderung selbst mitbringt:
 | `security/dnsmasq-fixes.sh` | OpenWrt ff0eef3370, in v25.12.7 |
 | `security/kernel-ipv6-conntrack-nhoff.sh` | Linux 6.12.119 (25.12.7: 6.12.122) |
 | `security/batman-adv-fixes.sh`, zwei von vier | routing openwrt-25.12, Paketpatches 0097 und 0098 |
+| `gluon-config-mode/wifi-txpower-save.sh` | Gluon v2026.1.x 71ce4b46 (freifunk-gluon/gluon#3904, Backport #3907), Pin ab 791f377a |
+| `bugfixes/dnsmasq-variant-marker.sh` (nur in diesem Zweig) | Gluon v2026.1.x 11b2b8a3 (freifunk-gluon/gluon#3905, Backport #3906), Pin ab 791f377a |
 
 Gegenüber `v2023.2.x` (27.09.2026): `package-fixes/add-ffac-package-patches.sh`
 mit `ffac-packages.patch`. Das Paket `ffac-mt7915-maxinactivity` gibt es unter
