@@ -10,9 +10,10 @@
 # CPU 0 % idle; am Archer C25 jedes Mal vom Flash. Einzelheiten im Kopf von
 # 100-tunneldigger-reinit-backoff-no-modprobe.patch.
 #
-# Seit 28.12.2026 dazu 101-tunneldigger-wait-for-ipv4.patch: ohne IPv4-Adresse
-# am WAN sucht der Client gar keinen Broker. Gehoert zu mesh-vpn-dns-ipv6.sh,
-# danach loest ohne WAN kein Brokername mehr auf.
+# Nicht aktiv (28.12.2026): 101-tunneldigger-wait-for-ipv4.patch, ohne
+# IPv4-Adresse am WAN sucht der Client gar keinen Broker. Gehoert zu
+# mesh-vpn-dns-ipv6.sh, danach loest ohne WAN kein Brokername mehr auf. Beide
+# nur zusammen einschalten, der Aufruf fuer 101 steht auskommentiert am Ende.
 #
 # Das Paket kommt aus dem Modul packages (freifunk-gluon/packages) und hat
 # selbst kein patches/-Verzeichnis. Die Quellpatch-Datei muss also als neue
@@ -69,7 +70,7 @@ modulpatch() {
   fi
 }
 
-echo "tunneldigger: Reinit mit Pause, kein modprobe fuer mesh-vpn, ohne WAN-IPv4 warten (Modulpatches)"
+echo "tunneldigger: Reinit mit Pause, kein modprobe fuer mesh-vpn (Modulpatch)"
 
 # Gluon 2025.1 patcht den packages-Feed selbst nicht mehr, das Verzeichnis fehlt
 # dort. scripts/patch.sh nimmt es trotzdem auf, sobald es existiert.
@@ -79,7 +80,8 @@ modulpatch 100-tunneldigger-reinit-backoff-no-modprobe.patch \
   0100-tunneldigger-reinit-backoff-no-modprobe.patch \
   "Sat, 12 Sep 2026 21:30:00 +0200" \
   "Reinit-Backoff, der wartet, kein modprobe fuer ein fehlendes mesh-vpn"
-modulpatch 101-tunneldigger-wait-for-ipv4.patch \
-  0101-tunneldigger-wait-for-ipv4.patch \
-  "Mon, 28 Dec 2026 17:30:00 +0100" \
-  "ohne IPv4-Adresse am WAN keinen Broker suchen"
+# Nicht aktiv, siehe oben:
+# modulpatch 101-tunneldigger-wait-for-ipv4.patch \
+#   0101-tunneldigger-wait-for-ipv4.patch \
+#   "Mon, 28 Dec 2026 17:30:00 +0100" \
+#   "ohne IPv4-Adresse am WAN keinen Broker suchen"

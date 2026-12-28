@@ -25,7 +25,7 @@ REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 PRE_UPDATE=(
   package-fixes/add-gluon-airtime-plausible.sh  # respondd-module-airtime: unplausible Werte weglassen
-  bugfixes/tunneldigger-reinit-backoff.sh       # tunneldigger: Reinit mit Pause, kein modprobe, ohne WAN-IPv4 warten
+  bugfixes/tunneldigger-reinit-backoff.sh       # tunneldigger: Reinit mit Pause, kein modprobe
   bugfixes/perl-no-parallel.sh                  # perl seriell bauen (Race Condition bei -j)
   build/disable-manifest.sh                     # image-customization: disable_manifest() (vor make clean noetig)
   bugfixes/dnsmasq-no-dnssec.sh                 # dnsmasq-full ohne DNSSEC (~460 KB weniger)
@@ -53,7 +53,9 @@ POST_UPDATE=(
   bugfixes/respondd-cache.sh                    # respondd: Cache-Zeiten dort, wo respondd sie sucht
   bugfixes/wifi-country-wait.sh                 # WLAN: Laenderkennung vor dem Start der Interfaces setzen, sonst zu wenig Sendeleistung (seit 26.12.2026)
   bugfixes/netifd-dynamic-readd.sh              # netifd: neu angemeldetes Mesh-Interface nicht loeschen, sonst x86 ohne Kabel-Mesh (seit 26.12.2026)
-  bugfixes/mesh-vpn-dns-ipv6.sh                 # Mesh-VPN: DNS nicht ueber ::1 aus dem Mesh (seit 28.12.2026, mit tunneldigger-reinit-backoff)
+  # Nicht aktiv (28.12.2026): Wo der DNS am WAN gesperrt ist, kommt das VPN heute ueber den DNS aus dem
+  # Mesh hoch, mit dem Patch nicht mehr. Zum Einschalten auch 101 in bugfixes/tunneldigger-reinit-backoff.sh.
+  # bugfixes/mesh-vpn-dns-ipv6.sh               # Mesh-VPN: DNS nicht ueber ::1 aus dem Mesh
   package-fixes/respondd-umbenennen.sh          # alle Abhaengigkeiten auf respondd-neander (gehoert zu add-gluon-respondd-neander)
   security/batman-adv-fixes.sh                  # batman-adv: 2 Upstream-Fixes nach openwrt-25.12 (0900, 0901)
   security/mt76-rx-fixes.sh                     # mt76: Fixe 950-959 (RX-Pruefungen, mt7915-Station, MT7663-Gruppenrahmen, PN, A-MSDU), fehlen in 25.12
