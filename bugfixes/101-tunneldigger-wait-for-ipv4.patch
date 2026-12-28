@@ -1,0 +1,81 @@
+From: Freifunk im Neanderland <projekt@neanderfunk.de>
+Subject: client: ohne IPv4-Adresse am WAN keinen Broker suchen
+
+Ein Knoten mit eingeschaltetem Mesh-VPN, aber ohne WAN, sucht alle 15 s
+einen Broker, obwohl er an ein Interface ohne Adresse gebunden ist (-I).
+Loest dabei kein Name auf, wird es laut: Der Client gibt jede Anfrage nach
+2 s auf, musl wartet 5 s. Gemessen in der VM mit 10 Brokern (28.12.2026):
+rund 380 Logzeilen pro Minute, und die ueberholten Anfragen stauen sich, bis
+der Client im send() an den Resolver haengt.
+
+Vor jeder Brokersuche pruefen, ob das Interface eine IPv4-Adresse hat (der
+Client kann nur IPv4). Wenn nicht, alle 5 s neu nachsehen und das nur einmal
+loggen. An diese Stelle kommt der Client nur ohne Tunnel, ein bestehender
+Tunnel bleibt bei einem Aussetzer am WAN also unberuehrt.
+
+Gemessen mit Patch: ohne WAN keine weitere Logzeile, nach dem Einstecken
+beginnt die Suche 4 s nach der IPv4-Adresse. Nicht abgedeckt: WAN mit IPv4,
+aber ohne DNS. Dort loggt der Client wie bisher und macht 3 s nach der
+ersten Antwort weiter.
+
+Setzt auf 100-tunneldigger-reinit-backoff-no-modprobe.patch auf.
+
+Signed-off-by: Freifunk im Neanderland <projekt@neanderfunk.de>
+---
+--- a/client/l2tp_client.c
++++ b/client/l2tp_client.c
+@@ -304,6 +304,27 @@
+   return ts.tv_sec;
+ }
+ 
++// Hat das Interface eine IPv4-Adresse? Der Client kann nur IPv4. Erst sysfs
++// pruefen: Ein ioctl auf ein fehlendes Interface startet im Kernel modprobe.
++int iface_has_ipv4(const char *iface)
++{
++  char sysfs_path[IFNAMSIZ + 16];
++  snprintf(sysfs_path, sizeof(sysfs_path), "/sys/class/net/%s", iface);
++  if (access(sysfs_path, F_OK) != 0)
++    return 0;
++
++  int fd = socket(AF_INET, SOCK_DGRAM, 0);
++  if (fd < 0)
++    return 1;
++
++  struct ifreq ifr;
++  memset(&ifr, 0, sizeof(ifr));
++  strncpy(ifr.ifr_name, iface, sizeof(ifr.ifr_name) - 1);
++  int ret = ioctl(fd, SIOCGIFADDR, &ifr);
++  close(fd);
++  return ret == 0;
++}
++
+ int is_timeout(time_t *timer, time_t period)
+ {
+   if (*timer < 0)
+@@ -1455,6 +1476,7 @@
+     }
+   }
+ 
++  int waiting_for_ipv4 = 0;
+   for (;;) {
+     int working_brokers = 0;
+     // Make sure all brokers are in sane state.
+@@ -1468,6 +1490,18 @@
+         working_brokers += 1;
+     }
+ 
++    // Ohne IPv4-Adresse auf dem Interface, an das wir gebunden sind, ist kein
++    // Broker erreichbar. Hierher kommt der Client nur ohne Tunnel, ein
++    // bestehender Tunnel ist also nicht betroffen.
++    if (bind_iface_opt && !iface_has_ipv4(bind_iface_opt)) {
++      if (!waiting_for_ipv4)
++        syslog(LOG_INFO, "No IPv4 address on %s, waiting with broker selection.", bind_iface_opt);
++      waiting_for_ipv4 = 1;
++      sleep(5);
++      continue;
++    }
++    waiting_for_ipv4 = 0;
++
+     syslog(LOG_INFO, "Performing broker selection...");
+ 
+     // Reset availability information and standby setting.

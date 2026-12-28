@@ -1,0 +1,49 @@
+gluon-mesh-vpn-core: DNS des Mesh-VPN auch ueber ::1 vom Mesh fernhalten.
+
+Der VPN-Client (Gruppe gluon-mesh-vpn) soll Namen nur ueber die DNS-Server
+des WAN aufloesen. Dafuer leitet Gluon seine Anfragen an 127.0.0.1:53 auf
+Port 54 um, dort laeuft gluon-wan-dnsmasq. In /etc/resolv.conf steht aber
+auch "nameserver ::1", und fuer IPv6 gibt es keine Regel. musl fragt alle
+Server gleichzeitig und nimmt die erste Antwort mit NOERROR oder NXDOMAIN.
+Ueber ::1 antwortet der normale dnsmasq mit den DNS-Servern aus dem Mesh.
+
+In der VM gemessen (x86-64, 28.12.2026), WAN-DNS mit 20 ms Antwortzeit, je
+10 Abfragen als Gruppe gluon-mesh-vpn:
+
+                                  vorher            mit Patch
+  Mesh-DNS kennt den Namen        10x vom Mesh      10x vom WAN
+  Mesh-DNS sagt NXDOMAIN          10x Fehler        10x vom WAN
+
+Umleiten wie bei IPv4 ginge nur mit ip6table_nat, das Modul ist nicht im
+Image. REJECT genuegt: Die Anfrage an ::1 scheitert sofort, musl nimmt die
+Antwort ueber 127.0.0.1. ip6t_REJECT und xt_owner sind schon im Image. Die
+Regel steht vor "-o lo -j ACCEPT" und uebersteht "fw3 reload" und einen
+Neustart der Firewall, je einmal vorhanden.
+
+Folge: Faellt der DNS-Server am WAN aus, hilft der aus dem Mesh nicht mehr
+aus. Ohne WAN loest der Client gar nichts mehr auf. Damit er dann nicht
+dauernd vergeblich sucht, gehoert
+101-tunneldigger-wait-for-ipv4.patch dazu.
+
+--- /dev/null
++++ b/package/gluon-mesh-vpn-core/files/lib/gluon/mesh-vpn/ip6tables.rules
+@@ -0,0 +1,3 @@
++*filter
++-I OUTPUT -m owner --gid-owner gluon-mesh-vpn -o lo -d ::1 -p udp --dport 53 -j REJECT
++COMMIT
+--- a/package/gluon-mesh-vpn-core/luasrc/lib/gluon/upgrade/500-mesh-vpn
++++ b/package/gluon-mesh-vpn-core/luasrc/lib/gluon/upgrade/500-mesh-vpn
+@@ -26,6 +26,13 @@
+ 	family = 'ipv4',
+ })
+ 
++-- /etc/resolv.conf also lists ::1, which the IPv4 redirect does not cover
++uci:section('firewall', 'include', 'mesh_vpn_dns6', {
++	type = 'restore',
++	path = '/lib/gluon/mesh-vpn/ip6tables.rules',
++	family = 'ipv6',
++})
++
+ uci:save('firewall')
+ 
+ -- Inital VPN setup

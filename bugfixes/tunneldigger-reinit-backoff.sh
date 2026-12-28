@@ -10,6 +10,10 @@
 # CPU 0 % idle; am Archer C25 jedes Mal vom Flash. Einzelheiten im Kopf von
 # 100-tunneldigger-reinit-backoff-no-modprobe.patch.
 #
+# Seit 28.12.2026 dazu 101-tunneldigger-wait-for-ipv4.patch: ohne IPv4-Adresse
+# am WAN sucht der Client gar keinen Broker. Gehoert zu mesh-vpn-dns-ipv6.sh,
+# danach loest ohne WAN kein Brokername mehr auf.
+#
 # Das Paket kommt aus dem Modul packages (freifunk-gluon/packages) und hat
 # selbst kein patches/-Verzeichnis. Die Quellpatch-Datei muss also als neue
 # Datei net/tunneldigger/patches/<name> ins Modul. Das geht nur ueber Gluons
@@ -18,52 +22,64 @@
 # ihn ein (scripts/patch.sh). Deshalb Phase pre-update. Direkt ins Modul
 # kopiert wuerde die Datei beim naechsten Lauf von "git clean" entfernt.
 #
-# Die Quellpatch-Datei gibt es nur einmal, hier in bugfixes/; der Modulpatch
-# wird bei jedem Lauf daraus erzeugt. Zieht der Feed tunneldigger auf einen
+# Die Quellpatch-Dateien gibt es nur einmal, hier in bugfixes/; die Modulpatches
+# werden bei jedem Lauf daraus erzeugt. Zieht der Feed tunneldigger auf einen
 # anderen Stand, scheitert der Paketbau laut am Patch - dann hier anpassen.
 #
 # Wird aus dem Gluon-Verzeichnis heraus aufgerufen, so wie apply.sh es tut.
 
 . "$(dirname "${BASH_SOURCE[0]}")/../lib-patch.sh"
 
-SRC_PATCH="100-tunneldigger-reinit-backoff-no-modprobe.patch"
-PKG_FILE="net/tunneldigger/patches/$SRC_PATCH"
 MODULE_DIR="patches/packages/packages"
-TARGET="$MODULE_DIR/0100-tunneldigger-reinit-backoff-no-modprobe.patch"
 
-echo "tunneldigger: Reinit mit Pause, kein modprobe fuer mesh-vpn (Modulpatch)"
+# modulpatch <Quellpatch> <Zielname> <Datum> <Betreff>
+# Das Datum steht fest, damit der erzeugte Patch von Lauf zu Lauf gleich
+# bleibt (Vergleich unten, golden-Fingerabdruck).
+modulpatch() {
+  local SRC_PATCH="$1" TARGET="$MODULE_DIR/$2" DATUM="$3" BETREFF="$4"
+  local PKG_FILE="net/tunneldigger/patches/$SRC_PATCH" LINES TMP
 
-[ -f "$PATCH_DIR/$SRC_PATCH" ] || patch_abort "$SRC_PATCH fehlt in bugfixes/."
+  [ -f "$PATCH_DIR/$SRC_PATCH" ] || patch_abort "$SRC_PATCH fehlt in bugfixes/."
+  LINES="$(wc -l < "$PATCH_DIR/$SRC_PATCH")"
+  TMP="$(mktemp)"
+  {
+    echo "From: Freifunk im Neanderland <projekt@neanderfunk.de>"
+    echo "Date: $DATUM"
+    echo "Subject: tunneldigger: $BETREFF"
+    echo
+    echo "Fuegt $PKG_FILE hinzu; die Begruendung steht im Kopf dieses Patches."
+    echo
+    echo "diff --git a/$PKG_FILE b/$PKG_FILE"
+    echo "new file mode 100644"
+    echo "--- /dev/null"
+    echo "+++ b/$PKG_FILE"
+    echo "@@ -0,0 +1,$LINES @@"
+    sed 's/^/+/' "$PATCH_DIR/$SRC_PATCH"
+  } > "$TMP"
+
+  # Eine vorhandene, aber veraltete Kopie (unversioniert, ueberlebt git reset)
+  # wird ersetzt.
+  if [ -f "$TARGET" ] && cmp -s "$TMP" "$TARGET"; then
+    echo "  $TARGET: liegt bereits im Baum."
+    rm -f "$TMP"
+  else
+    mv "$TMP" "$TARGET" || patch_abort "$TARGET liess sich nicht anlegen."
+    chmod 644 "$TARGET"
+    echo "  $TARGET: angelegt."
+  fi
+}
+
+echo "tunneldigger: Reinit mit Pause, kein modprobe fuer mesh-vpn, ohne WAN-IPv4 warten (Modulpatches)"
+
 # Gluon 2025.1 patcht den packages-Feed selbst nicht mehr, das Verzeichnis fehlt
 # dort. scripts/patch.sh nimmt es trotzdem auf, sobald es existiert.
 mkdir -p "$MODULE_DIR" || patch_abort "$MODULE_DIR liess sich nicht anlegen."
 
-# Das Datum steht fest, damit der erzeugte Patch von Lauf zu Lauf gleich
-# bleibt (Vergleich unten, golden-Fingerabdruck).
-LINES="$(wc -l < "$PATCH_DIR/$SRC_PATCH")"
-TMP="$(mktemp)"
-{
-  echo "From: Freifunk im Neanderland <projekt@neanderfunk.de>"
-  echo "Date: Sat, 12 Sep 2026 21:30:00 +0200"
-  echo "Subject: tunneldigger: Reinit-Backoff, der wartet, kein modprobe fuer ein fehlendes mesh-vpn"
-  echo
-  echo "Fuegt $PKG_FILE hinzu; die Begruendung steht im Kopf dieses Patches."
-  echo
-  echo "diff --git a/$PKG_FILE b/$PKG_FILE"
-  echo "new file mode 100644"
-  echo "--- /dev/null"
-  echo "+++ b/$PKG_FILE"
-  echo "@@ -0,0 +1,$LINES @@"
-  sed 's/^/+/' "$PATCH_DIR/$SRC_PATCH"
-} > "$TMP"
-
-# Wie bei ag71xx in gluon-patches-hardware: eine vorhandene, aber veraltete Kopie (unversioniert, ueberlebt
-# git reset) wird ersetzt.
-if [ -f "$TARGET" ] && cmp -s "$TMP" "$TARGET"; then
-  echo "  $TARGET: liegt bereits im Baum."
-  rm -f "$TMP"
-else
-  mv "$TMP" "$TARGET" || patch_abort "$TARGET liess sich nicht anlegen."
-  chmod 644 "$TARGET"
-  echo "  $TARGET: angelegt."
-fi
+modulpatch 100-tunneldigger-reinit-backoff-no-modprobe.patch \
+  0100-tunneldigger-reinit-backoff-no-modprobe.patch \
+  "Sat, 12 Sep 2026 21:30:00 +0200" \
+  "Reinit-Backoff, der wartet, kein modprobe fuer ein fehlendes mesh-vpn"
+modulpatch 101-tunneldigger-wait-for-ipv4.patch \
+  0101-tunneldigger-wait-for-ipv4.patch \
+  "Mon, 28 Dec 2026 17:30:00 +0100" \
+  "ohne IPv4-Adresse am WAN keinen Broker suchen"
