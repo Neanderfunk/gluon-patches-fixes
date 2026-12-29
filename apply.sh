@@ -28,6 +28,7 @@ PRE_UPDATE=(
   bugfixes/tunneldigger-reinit-backoff.sh       # tunneldigger: Reinit mit Pause, kein modprobe
   bugfixes/perl-no-parallel.sh                  # perl seriell bauen (Race Condition bei -j)
   build/disable-manifest.sh                     # image-customization: disable_manifest() (vor make clean noetig)
+  build/feed-packages.sh                        # image-customization: feed_packages(), Pakete nur in den Feed (nach disable-manifest)
   bugfixes/dnsmasq-no-dnssec.sh                 # dnsmasq-full ohne DNSSEC (~460 KB weniger)
   package-fixes/add-gluon-autoupdater-hardening.sh  # Autoupdater: feindliche Manifest-Responses sofort abbrechen (seit 20.12.2026)
   package-fixes/add-gluon-respondd-neander.sh   # Paket respondd heisst respondd-neander, sonst ersetzt "apk upgrade" es (seit 25.12.2026)

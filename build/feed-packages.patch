@@ -1,0 +1,75 @@
+image-customization: feed_packages() - Pakete bauen, aber nicht ins Image
+
+Neue Funktion fuer image-customization.lua. Das Paket wird als Modul gebaut
+und landet in den Paketfeeds des Release, aber in keinem Image. Auf einem
+Knoten laesst es sich dann mit "apk add" nachinstallieren.
+
+Bisher kam ein Paket aus einem Site-Feed nur in den Paketfeed, wenn es auf
+mindestens einem Geraet des Targets im Image war. "packages {'x', '-x'}" hilft
+nicht: Gluon fasst die Liste vorher zusammen, und das Paket faellt ganz weg.
+
+Umgesetzt neben packages(): image_customization_lib sammelt die Liste,
+target_config_lib setzt fuer jedes Paket CONFIG_PACKAGE_...=m und laesst die
+Paketliste des Geraets, wie sie ist.
+
+Baut auf disable-manifest.patch auf (Kontext in site.rst und
+image_customization_lib.lua).
+
+diff --git a/docs/user/site.rst b/docs/user/site.rst
+index 8dc2703..56100e0 100644
+--- a/docs/user/site.rst
++++ b/docs/user/site.rst
+@@ -787,6 +787,14 @@ packages(package_table)
+ 
+     packages {'iwinfo'}
+ 
++feed_packages(package_table)
++  Builds the specified list of packages as modules, without including them in the image. They end up
++  in the package feeds of the release and can be installed on a node later using ``apk add``.
++
++  .. code-block:: lua
++
++    feed_packages {'iwinfo'}
++
+ broken(broken_state)
+   Overrides the broken state specified by Gluon. Can be used to mark a device as broken or
+   remove the pre-defined broken state.
+diff --git a/scripts/image_customization_lib.lua b/scripts/image_customization_lib.lua
+index 7bca810..b1066e6 100644
+--- a/scripts/image_customization_lib.lua
++++ b/scripts/image_customization_lib.lua
+@@ -6,6 +6,7 @@ local function evaluate_device(env, dev)
+ 	local selections = {
+ 		features = {},
+ 		packages = {},
++		feed_packages = {},
+ 	}
+ 	local funcs = {}
+ 	local device_overrides = {}
+@@ -36,6 +37,10 @@ local function evaluate_device(env, dev)
+ 		add_elements('packages', packages)
+ 	end
+ 
++	function funcs.feed_packages(packages)
++		add_elements('feed_packages', packages)
++	end
++
+ 	function funcs.broken(broken)
+ 		assert(
+ 			type(broken) == 'boolean',
+diff --git a/scripts/target_config_lib.lua b/scripts/target_config_lib.lua
+index adf58a6..28ea3be 100644
+--- a/scripts/target_config_lib.lua
++++ b/scripts/target_config_lib.lua
+@@ -215,6 +215,11 @@ for _, dev in ipairs(lib.devices) do
+ 	handle_pkgs(dev.options.packages or {})
+ 	handle_pkgs(site_specific_packages(dev))
+ 
++	-- Only built for the package feed, not added to the image
++	for _, pkg in ipairs(image_customization_lib.get_selections(dev).feed_packages) do
++		config_package(pkg, nil)
++	end
++
+ 	local profile_config = string.format('%s_DEVICE_%s', openwrt_config_target, dev.name)
+ 	lib.config(
+ 		'TARGET_DEVICE_' .. profile_config, true,
